@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { Exercise } from '@fitness/core'
+import { UNMAPPED_EXERCISE_ID, type Exercise } from '@fitness/core'
 import { useExercises } from '../hooks.js'
 
 export function ExercisePicker({
@@ -13,7 +13,7 @@ export function ExercisePicker({
   const [search, setSearch] = useState('')
 
   const filtered = useMemo(() => {
-    const all = exercises ?? []
+    const all = (exercises ?? []).filter((e) => e.id !== UNMAPPED_EXERCISE_ID)
     const q = search.trim().toLowerCase()
     if (!q) return all
     return all.filter(

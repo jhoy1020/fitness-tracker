@@ -1,17 +1,19 @@
 import {
   computeExerciseRecords,
   type ExerciseRepository,
+  type ImportMetaRepository,
   type RecordsRepository,
   type SettingsRepository,
   type WorkoutRepository,
 } from '@fitness/core'
 import { openSqlite, type Db } from './sqlite.js'
 import { runMigrations } from './migrations.js'
-import { seedIfEmpty } from './seed/index.js'
+import { ensureUnmappedExercise, seedIfEmpty } from './seed/index.js'
 import { SqliteExerciseRepository } from './repositories/exercise-repo.js'
 import { SqliteWorkoutRepository } from './repositories/workout-repo.js'
 import { SqliteRecordsRepository } from './repositories/records-repo.js'
 import { SqliteSettingsRepository } from './repositories/settings-repo.js'
+import { SqliteImportMetaRepository } from './repositories/import-repo.js'
 
 export interface AppDatabase {
   sqlite: Db
@@ -19,6 +21,7 @@ export interface AppDatabase {
   workouts: WorkoutRepository
   records: RecordsRepository
   settings: SettingsRepository
+  importMeta: ImportMetaRepository
   /** Recomputes the records cache for the given exercises from full history. */
   recomputeRecords(exerciseIds: string[]): Promise<void>
   close(): void
@@ -29,6 +32,7 @@ export function openDatabase(filePath: string): AppDatabase {
   const sqlite = openSqlite(filePath)
   runMigrations(sqlite)
   seedIfEmpty(sqlite)
+  ensureUnmappedExercise(sqlite)
 
   const workouts = new SqliteWorkoutRepository(sqlite)
   const records = new SqliteRecordsRepository(sqlite)
@@ -39,6 +43,7 @@ export function openDatabase(filePath: string): AppDatabase {
     workouts,
     records,
     settings: new SqliteSettingsRepository(sqlite),
+    importMeta: new SqliteImportMetaRepository(sqlite),
     async recomputeRecords(exerciseIds: string[]): Promise<void> {
       for (const exerciseId of exerciseIds) {
         const entries = await workouts.recordEntries(exerciseId)

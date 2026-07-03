@@ -82,6 +82,40 @@ export function useLastPerformance(exerciseId: string, beforeStartTime: number) 
   })
 }
 
+export function useUnresolvedGroups() {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['imports', 'unresolved'],
+    queryFn: () => api.imports.unresolvedGroups(),
+  })
+}
+
+export function useMissingWeights() {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['imports', 'missingWeights'],
+    queryFn: () => api.imports.missingWeights(),
+  })
+}
+
+export function useAssignMapping() {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: {
+      category: string | null
+      name: string | null
+      exerciseId: string
+      remapPast: boolean
+    }) => api.imports.assignMapping(input),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['imports'] })
+      qc.invalidateQueries({ queryKey: ['workouts'] })
+      qc.invalidateQueries({ queryKey: ['records'] })
+    },
+  })
+}
+
 export function useSettings() {
   const api = useApi()
   return useQuery({ queryKey: ['settings'], queryFn: () => api.settings.get() })

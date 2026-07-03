@@ -1,6 +1,19 @@
-import { newId } from '@fitness/core'
+import { newId, UNMAPPED_EXERCISE_ID } from '@fitness/core'
 import { transaction, type Db } from '../sqlite.js'
 import { SEED_EXERCISES } from './exercises.js'
+
+/**
+ * Reserved placeholder that imported exercises attach to when their Garmin
+ * key doesn't resolve. Ensured on every boot (not just first run).
+ */
+export function ensureUnmappedExercise(sqlite: Db): void {
+  sqlite
+    .prepare(
+      `INSERT OR IGNORE INTO exercises (id, name, equipment, primary_muscles, secondary_muscles, is_bodyweight, is_custom, forked_from_id, notes, created_at, updated_at)
+       VALUES (?, 'Unmapped (Garmin)', 'other', '[]', '[]', 0, 0, NULL, 'Imported sets whose Garmin exercise has not been mapped yet.', ?, ?)`,
+    )
+    .run(UNMAPPED_EXERCISE_ID, Date.now(), Date.now())
+}
 
 /** Seeds the built-in exercise library and default gym equipment on first run. */
 export function seedIfEmpty(sqlite: Db): void {

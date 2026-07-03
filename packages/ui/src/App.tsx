@@ -5,6 +5,7 @@ import { ApiProvider } from './api-context.js'
 import { WorkoutsView } from './views/WorkoutsView.js'
 import { WorkoutEditorView } from './views/WorkoutEditorView.js'
 import { ExercisesView } from './views/ExercisesView.js'
+import { ImportView } from './views/ImportView.js'
 import { SettingsView } from './views/SettingsView.js'
 import './styles.css'
 
@@ -18,11 +19,13 @@ type Route =
   | { view: 'workouts' }
   | { view: 'workout-editor'; workoutId: string | null }
   | { view: 'exercises' }
+  | { view: 'import' }
   | { view: 'settings' }
 
 const NAV: Array<{ view: Route['view']; label: string; icon: string }> = [
   { view: 'workouts', label: 'Workouts', icon: '🏋' },
   { view: 'exercises', label: 'Exercises', icon: '📋' },
+  { view: 'import', label: 'Import', icon: '⤓' },
   { view: 'settings', label: 'Settings', icon: '⚙' },
 ]
 
@@ -64,6 +67,9 @@ function Shell() {
           />
         )}
         {route.view === 'exercises' && <ExercisesView />}
+        {route.view === 'import' && (
+          <ImportView onOpenWorkout={(workoutId) => setRoute({ view: 'workout-editor', workoutId })} />
+        )}
         {route.view === 'settings' && <SettingsView />}
       </main>
     </div>

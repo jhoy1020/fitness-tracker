@@ -9,6 +9,12 @@ import type {
   WorkoutSummary,
 } from './domain/types.js'
 import type { ExercisePatch, NewExercise } from './domain/repositories.js'
+import type {
+  ImportPreviewItem,
+  ImportResult,
+  MissingWeightWorkout,
+  UnresolvedGroup,
+} from './import/import-model.js'
 
 /**
  * The single API surface between the UI and the backend.
@@ -42,6 +48,20 @@ export interface AppApi {
     saveBars(bars: Bar[]): Promise<void>
     listPlates(): Promise<Plate[]>
     savePlates(plates: Plate[]): Promise<void>
+  }
+  imports: {
+    /** Opens a native file picker for .fit / Garmin export .zip files. */
+    pickFiles(): Promise<string[]>
+    preview(paths: string[]): Promise<{ items: ImportPreviewItem[]; errors: Array<{ file: string; message: string }> }>
+    commit(paths: string[], includePossibleDuplicates: boolean): Promise<ImportResult>
+    unresolvedGroups(): Promise<UnresolvedGroup[]>
+    assignMapping(input: {
+      category: string | null
+      name: string | null
+      exerciseId: string
+      remapPast: boolean
+    }): Promise<{ remapped: number }>
+    missingWeights(): Promise<MissingWeightWorkout[]>
   }
 }
 

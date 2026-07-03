@@ -29,11 +29,33 @@ export type {
 export type {
   ExercisePatch,
   ExerciseRepository,
+  ImportMetaRepository,
   NewExercise,
   RecordsRepository,
   SettingsRepository,
   WorkoutRepository,
 } from './domain/repositories.js'
+
+export type {
+  ImportPreviewItem,
+  ImportResult,
+  ImportStatus,
+  ImportedExercise,
+  ImportedSet,
+  ImportedWorkout,
+  MissingWeightWorkout,
+  UnresolvedGroup,
+} from './import/import-model.js'
+
+export {
+  DUPLICATE_WINDOW_MS,
+  UNMAPPED_EXERCISE_ID,
+  buildImportPreview,
+  garminAliasKeys,
+  resolveImportedExercise,
+  toWorkoutAggregate,
+  type ImportDeps,
+} from './import/import-service.js'
 
 export { newId } from './id.js'
 export { KG_PER_LB, formatWeight, fromKg, kgToLb, lbToKg, toKg } from './units.js'

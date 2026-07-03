@@ -10,6 +10,7 @@ import type {
   WorkoutSummary,
 } from './types.js'
 import type { RecordSetEntry } from '../analytics/records.js'
+import type { MissingWeightWorkout, UnresolvedGroup } from '../import/import-model.js'
 
 /**
  * Persistence contracts. Defined in core so the domain never depends on a
@@ -50,6 +51,22 @@ export interface WorkoutRepository {
   lastPerformance(exerciseId: string, beforeStartTime: number): Promise<LastPerformance | null>
   /** Full scoring history for one exercise, for records/analytics recompute. */
   recordEntries(exerciseId: string): Promise<RecordSetEntry[]>
+  findByGarminActivityId(garminActivityId: number): Promise<string | null>
+  findNearStartTime(startTime: number, windowMs: number): Promise<Array<{ id: string; startTime: number }>>
+}
+
+export interface ImportMetaRepository {
+  isFileImported(fileHash: string): Promise<boolean>
+  recordFile(fileHash: string, filename: string, workoutIds: string[]): Promise<void>
+  /** Garmin exercise keys currently attached to the Unmapped placeholder. */
+  unresolvedGroups(): Promise<UnresolvedGroup[]>
+  /** Rewrites past workout exercises with this raw Garmin key to a new exercise. */
+  remapPast(
+    category: string | null,
+    name: string | null,
+    exerciseId: string,
+  ): Promise<{ count: number; previousExerciseIds: string[] }>
+  missingWeightWorkouts(): Promise<MissingWeightWorkout[]>
 }
 
 export interface RecordsRepository {

@@ -9,6 +9,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@fitness/core": "*"
+    "@fitness/core": "*",
+    "@garmin/fitsdk": "^21.208.0",
+    "fflate": "^0.8.3"
   }
 }

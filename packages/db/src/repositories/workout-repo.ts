@@ -258,6 +258,26 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
     }
   }
 
+  async findByGarminActivityId(garminActivityId: number): Promise<string | null> {
+    const row = this.sqlite
+      .prepare('SELECT id FROM workouts WHERE garmin_activity_id = ?')
+      .get(garminActivityId) as { id: string } | undefined
+    return row?.id ?? null
+  }
+
+  async findNearStartTime(
+    startTime: number,
+    windowMs: number,
+  ): Promise<Array<{ id: string; startTime: number }>> {
+    const rows = this.sqlite
+      .prepare('SELECT id, start_time FROM workouts WHERE start_time BETWEEN ? AND ?')
+      .all(startTime - windowMs, startTime + windowMs) as unknown as Array<{
+      id: string
+      start_time: number
+    }>
+    return rows.map((row) => ({ id: row.id, startTime: row.start_time }))
+  }
+
   async recordEntries(exerciseId: string): Promise<RecordSetEntry[]> {
     const rows = this.sqlite
       .prepare(
