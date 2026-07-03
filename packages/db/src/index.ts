@@ -1,2 +1,50 @@
-// SQLite persistence layer (drizzle-orm repositories). Implemented in Phase 1.
-export {}
+import {
+  computeExerciseRecords,
+  type ExerciseRepository,
+  type RecordsRepository,
+  type SettingsRepository,
+  type WorkoutRepository,
+} from '@fitness/core'
+import { openSqlite, type Db } from './sqlite.js'
+import { runMigrations } from './migrations.js'
+import { seedIfEmpty } from './seed/index.js'
+import { SqliteExerciseRepository } from './repositories/exercise-repo.js'
+import { SqliteWorkoutRepository } from './repositories/workout-repo.js'
+import { SqliteRecordsRepository } from './repositories/records-repo.js'
+import { SqliteSettingsRepository } from './repositories/settings-repo.js'
+
+export interface AppDatabase {
+  sqlite: Db
+  exercises: ExerciseRepository
+  workouts: WorkoutRepository
+  records: RecordsRepository
+  settings: SettingsRepository
+  /** Recomputes the records cache for the given exercises from full history. */
+  recomputeRecords(exerciseIds: string[]): Promise<void>
+  close(): void
+}
+
+/** Opens (creating if needed) the app database, running migrations and seeds. */
+export function openDatabase(filePath: string): AppDatabase {
+  const sqlite = openSqlite(filePath)
+  runMigrations(sqlite)
+  seedIfEmpty(sqlite)
+
+  const workouts = new SqliteWorkoutRepository(sqlite)
+  const records = new SqliteRecordsRepository(sqlite)
+
+  return {
+    sqlite,
+    exercises: new SqliteExerciseRepository(sqlite),
+    workouts,
+    records,
+    settings: new SqliteSettingsRepository(sqlite),
+    async recomputeRecords(exerciseIds: string[]): Promise<void> {
+      for (const exerciseId of exerciseIds) {
+        const entries = await workouts.recordEntries(exerciseId)
+        await records.replaceForExercise(exerciseId, computeExerciseRecords(exerciseId, entries))
+      }
+    },
+    close: () => sqlite.close(),
+  }
+}

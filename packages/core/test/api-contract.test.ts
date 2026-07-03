@@ -18,11 +18,11 @@ describe('createApiClient', () => {
 
 describe('listApiMethods', () => {
   it('flattens an implementation into namespace.method entries', async () => {
-    const impl: AppApi = {
+    const impl = {
       system: {
         ping: async () => 'pong',
       },
-    }
+    } as unknown as AppApi
 
     const entries = listApiMethods(impl)
 

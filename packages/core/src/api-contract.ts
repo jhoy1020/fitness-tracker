@@ -1,13 +1,47 @@
+import type {
+  AppSettings,
+  Bar,
+  Exercise,
+  ExerciseRecord,
+  LastPerformance,
+  Plate,
+  Workout,
+  WorkoutSummary,
+} from './domain/types.js'
+import type { ExercisePatch, NewExercise } from './domain/repositories.js'
+
 /**
  * The single API surface between the UI and the backend.
  *
  * On desktop this is implemented in the Electron main process and transported
  * over IPC; a future web port implements the same interface over HTTP. The UI
  * only ever sees this contract, which is what keeps it platform-agnostic.
+ * Everything crossing this boundary must be JSON-serializable.
  */
 export interface AppApi {
   system: {
     ping(): Promise<string>
+  }
+  exercises: {
+    list(): Promise<Exercise[]>
+    create(input: NewExercise): Promise<Exercise>
+    update(id: string, patch: ExercisePatch): Promise<Exercise>
+    records(exerciseId: string): Promise<ExerciseRecord[]>
+  }
+  workouts: {
+    list(opts?: { limit?: number; offset?: number }): Promise<WorkoutSummary[]>
+    get(id: string): Promise<Workout | null>
+    save(workout: Workout): Promise<Workout>
+    delete(id: string): Promise<void>
+    lastPerformance(exerciseId: string, beforeStartTime: number): Promise<LastPerformance | null>
+  }
+  settings: {
+    get(): Promise<AppSettings>
+    update(patch: Partial<AppSettings>): Promise<AppSettings>
+    listBars(): Promise<Bar[]>
+    saveBars(bars: Bar[]): Promise<void>
+    listPlates(): Promise<Plate[]>
+    savePlates(plates: Plate[]): Promise<void>
   }
 }
 

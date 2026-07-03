@@ -1,24 +1,72 @@
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AppApi } from '@fitness/core'
-import { ApiProvider, useApi } from './api-context.js'
+import { ApiProvider } from './api-context.js'
+import { WorkoutsView } from './views/WorkoutsView.js'
+import { WorkoutEditorView } from './views/WorkoutEditorView.js'
+import { ExercisesView } from './views/ExercisesView.js'
+import { SettingsView } from './views/SettingsView.js'
+import './styles.css'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { staleTime: 30_000, retry: 1 },
+  },
+})
 
-function Home() {
-  const api = useApi()
-  const ping = useQuery({
-    queryKey: ['system', 'ping'],
-    queryFn: () => api.system.ping(),
-  })
+type Route =
+  | { view: 'workouts' }
+  | { view: 'workout-editor'; workoutId: string | null }
+  | { view: 'exercises' }
+  | { view: 'settings' }
+
+const NAV: Array<{ view: Route['view']; label: string; icon: string }> = [
+  { view: 'workouts', label: 'Workouts', icon: '🏋' },
+  { view: 'exercises', label: 'Exercises', icon: '📋' },
+  { view: 'settings', label: 'Settings', icon: '⚙' },
+]
+
+function Shell() {
+  const [route, setRoute] = useState<Route>({ view: 'workouts' })
 
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem' }}>
-      <h1>Fitness Tracker</h1>
-      <p>
-        Backend connection:{' '}
-        {ping.isPending ? 'connecting…' : ping.isError ? 'failed' : ping.data}
-      </p>
-    </main>
+    <div className="app-shell">
+      <nav className="sidebar">
+        <div className="brand">Fitness Tracker</div>
+        {NAV.map((item) => (
+          <button
+            key={item.view}
+            className={`nav-item${
+              route.view === item.view ||
+              (item.view === 'workouts' && route.view === 'workout-editor')
+                ? ' active'
+                : ''
+            }`}
+            onClick={() => setRoute({ view: item.view } as Route)}
+          >
+            <span>{item.icon}</span>
+            {item.label}
+          </button>
+        ))}
+      </nav>
+      <main className="main">
+        {route.view === 'workouts' && (
+          <WorkoutsView
+            onOpen={(workoutId) => setRoute({ view: 'workout-editor', workoutId })}
+            onNew={() => setRoute({ view: 'workout-editor', workoutId: null })}
+          />
+        )}
+        {route.view === 'workout-editor' && (
+          <WorkoutEditorView
+            key={route.workoutId ?? 'new'}
+            workoutId={route.workoutId}
+            onBack={() => setRoute({ view: 'workouts' })}
+          />
+        )}
+        {route.view === 'exercises' && <ExercisesView />}
+        {route.view === 'settings' && <SettingsView />}
+      </main>
+    </div>
   )
 }
 
@@ -26,7 +74,7 @@ export function App({ api }: { api: AppApi }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ApiProvider api={api}>
-        <Home />
+        <Shell />
       </ApiProvider>
     </QueryClientProvider>
   )
