@@ -2,6 +2,7 @@ import { transaction, type Db } from '../sqlite.js'
 import type {
   LastPerformance,
   RecordSetEntry,
+  VolumeSetEntry,
   Workout,
   WorkoutExercise,
   WorkoutRepository,
@@ -276,6 +277,45 @@ export class SqliteWorkoutRepository implements WorkoutRepository {
       start_time: number
     }>
     return rows.map((row) => ({ id: row.id, startTime: row.start_time }))
+  }
+
+  async volumeEntries(exerciseId?: string): Promise<VolumeSetEntry[]> {
+    const where = exerciseId ? 'WHERE we.exercise_id = ? AND s.is_completed = 1' : 'WHERE s.is_completed = 1'
+    const stmt = this.sqlite.prepare(
+      `SELECT we.exercise_id, w.id AS workout_id, w.start_time, w.tz_offset_min, s.set_type, s.weight_kg, s.reps
+       FROM sets s
+       JOIN workout_exercises we ON we.id = s.workout_exercise_id
+       JOIN workouts w ON w.id = we.workout_id
+       ${where}`,
+    )
+    const rows = (exerciseId ? stmt.all(exerciseId) : stmt.all()) as unknown as Array<{
+      exercise_id: string
+      workout_id: string
+      start_time: number
+      tz_offset_min: number | null
+      set_type: string
+      weight_kg: number | null
+      reps: number | null
+    }>
+    return rows.map((row) => ({
+      exerciseId: row.exercise_id,
+      workoutId: row.workout_id,
+      achievedAt: row.start_time,
+      tzOffsetMin: row.tz_offset_min,
+      setType: row.set_type as VolumeSetEntry['setType'],
+      weightKg: row.weight_kg,
+      reps: row.reps,
+    }))
+  }
+
+  async exerciseIdsWithSets(): Promise<string[]> {
+    const rows = this.sqlite
+      .prepare(
+        `SELECT DISTINCT we.exercise_id FROM workout_exercises we
+         JOIN sets s ON s.workout_exercise_id = we.id`,
+      )
+      .all() as unknown as Array<{ exercise_id: string }>
+    return rows.map((r) => r.exercise_id)
   }
 
   async recordEntries(exerciseId: string): Promise<RecordSetEntry[]> {

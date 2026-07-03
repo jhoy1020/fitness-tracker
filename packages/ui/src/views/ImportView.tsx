@@ -64,6 +64,8 @@ export function ImportView({ onOpenWorkout }: { onOpenWorkout: (id: string) => v
       void qc.invalidateQueries({ queryKey: ['records'] })
       void qc.invalidateQueries({ queryKey: ['imports'] })
       void qc.invalidateQueries({ queryKey: ['lastPerformance'] })
+      void qc.invalidateQueries({ queryKey: ['analytics'] })
+      void qc.invalidateQueries({ queryKey: ['goals'] })
     } finally {
       setBusy(false)
     }

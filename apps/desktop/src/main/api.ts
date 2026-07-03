@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import { listApiMethods, type AppApi, type Workout } from '@fitness/core'
 import type { AppDatabase } from '@fitness/db'
 import { createImportsApi } from './imports.js'
+import { createAnalyticsApi } from './analytics.js'
 
 /** Builds the desktop implementation of the AppApi contract. */
 export function createAppApi(db: AppDatabase): AppApi {
@@ -43,6 +44,7 @@ export function createAppApi(db: AppDatabase): AppApi {
       savePlates: (plates) => db.settings.savePlates(plates),
     },
     imports: createImportsApi(db),
+    ...createAnalyticsApi(db),
   }
 }
 

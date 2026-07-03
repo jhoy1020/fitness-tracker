@@ -1,6 +1,7 @@
 import {
   computeExerciseRecords,
   type ExerciseRepository,
+  type GoalRepository,
   type ImportMetaRepository,
   type RecordsRepository,
   type SettingsRepository,
@@ -14,6 +15,7 @@ import { SqliteWorkoutRepository } from './repositories/workout-repo.js'
 import { SqliteRecordsRepository } from './repositories/records-repo.js'
 import { SqliteSettingsRepository } from './repositories/settings-repo.js'
 import { SqliteImportMetaRepository } from './repositories/import-repo.js'
+import { SqliteGoalRepository } from './repositories/goal-repo.js'
 
 export interface AppDatabase {
   sqlite: Db
@@ -22,6 +24,7 @@ export interface AppDatabase {
   records: RecordsRepository
   settings: SettingsRepository
   importMeta: ImportMetaRepository
+  goals: GoalRepository
   /** Recomputes the records cache for the given exercises from full history. */
   recomputeRecords(exerciseIds: string[]): Promise<void>
   close(): void
@@ -44,6 +47,7 @@ export function openDatabase(filePath: string): AppDatabase {
     records,
     settings: new SqliteSettingsRepository(sqlite),
     importMeta: new SqliteImportMetaRepository(sqlite),
+    goals: new SqliteGoalRepository(sqlite),
     async recomputeRecords(exerciseIds: string[]): Promise<void> {
       for (const exerciseId of exerciseIds) {
         const entries = await workouts.recordEntries(exerciseId)

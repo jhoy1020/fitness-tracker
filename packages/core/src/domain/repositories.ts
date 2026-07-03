@@ -4,11 +4,13 @@ import type {
   Exercise,
   ExerciseAlias,
   ExerciseRecord,
+  Goal,
   LastPerformance,
   Plate,
   Workout,
   WorkoutSummary,
 } from './types.js'
+import type { VolumeSetEntry } from '../analytics/time-series.js'
 import type { RecordSetEntry } from '../analytics/records.js'
 import type { MissingWeightWorkout, UnresolvedGroup } from '../import/import-model.js'
 
@@ -53,6 +55,26 @@ export interface WorkoutRepository {
   recordEntries(exerciseId: string): Promise<RecordSetEntry[]>
   findByGarminActivityId(garminActivityId: number): Promise<string | null>
   findNearStartTime(startTime: number, windowMs: number): Promise<Array<{ id: string; startTime: number }>>
+  /** Completed sets with workout context; pass exerciseId to scope, omit for all. */
+  volumeEntries(exerciseId?: string): Promise<VolumeSetEntry[]>
+  /** Exercises that actually have logged sets. */
+  exerciseIdsWithSets(): Promise<string[]>
+}
+
+export interface NewGoal {
+  exerciseId: string
+  metric: Goal['metric']
+  targetValue: number
+  atWeightKg?: number | null
+  targetDate?: number | null
+  startValue?: number | null
+}
+
+export interface GoalRepository {
+  list(opts?: { activeOnly?: boolean }): Promise<Goal[]>
+  create(input: NewGoal & { startValue: number | null; startDate: number }): Promise<Goal>
+  update(id: string, patch: Partial<Pick<Goal, 'targetValue' | 'targetDate' | 'isActive' | 'achievedAt'>>): Promise<Goal>
+  delete(id: string): Promise<void>
 }
 
 export interface ImportMetaRepository {

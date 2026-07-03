@@ -8,13 +8,25 @@ import type {
   Workout,
   WorkoutSummary,
 } from './domain/types.js'
-import type { ExercisePatch, NewExercise } from './domain/repositories.js'
+import type { ExercisePatch, NewExercise, NewGoal } from './domain/repositories.js'
 import type {
   ImportPreviewItem,
   ImportResult,
   MissingWeightWorkout,
   UnresolvedGroup,
 } from './import/import-model.js'
+import type { CalendarDay, SessionPoint, WeeklyVolumePoint } from './analytics/time-series.js'
+import type { PrEvent } from './analytics/prs.js'
+import type { GoalProgress } from './analytics/goal-progress.js'
+
+export interface PrEventWithExercise extends PrEvent {
+  exerciseId: string
+  exerciseName: string
+}
+
+export interface GoalWithProgress extends GoalProgress {
+  exerciseName: string
+}
 
 /**
  * The single API surface between the UI and the backend.
@@ -48,6 +60,22 @@ export interface AppApi {
     saveBars(bars: Bar[]): Promise<void>
     listPlates(): Promise<Plate[]>
     savePlates(plates: Plate[]): Promise<void>
+  }
+  analytics: {
+    /** Per-session chart points (top-set weight, best e1RM, volume) for one exercise. */
+    exerciseSeries(exerciseId: string): Promise<SessionPoint[]>
+    prEvents(exerciseId: string): Promise<PrEvent[]>
+    recentPrs(limit: number): Promise<PrEventWithExercise[]>
+    /** Weekly volume; scope to one exercise or pass null for everything. */
+    weeklyVolume(exerciseId: string | null): Promise<WeeklyVolumePoint[]>
+    weeklyMuscleVolume(): Promise<Array<{ weekStart: string; muscle: string; volumeKg: number }>>
+    calendar(): Promise<CalendarDay[]>
+  }
+  goals: {
+    list(): Promise<GoalWithProgress[]>
+    create(input: NewGoal): Promise<void>
+    setActive(id: string, isActive: boolean): Promise<void>
+    delete(id: string): Promise<void>
   }
   imports: {
     /** Opens a native file picker for .fit / Garmin export .zip files. */

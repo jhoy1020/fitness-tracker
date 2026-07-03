@@ -1,13 +1,34 @@
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   AppSettings,
   Bar,
   ExercisePatch,
   NewExercise,
+  NewGoal,
   Plate,
   Workout,
 } from '@fitness/core'
 import { useApi } from './api-context.js'
+
+/** Everything derived from workout data; invalidated together after writes. */
+function invalidateDerived(qc: ReturnType<typeof useQueryClient>): void {
+  void qc.invalidateQueries({ queryKey: ['workouts'] })
+  void qc.invalidateQueries({ queryKey: ['records'] })
+  void qc.invalidateQueries({ queryKey: ['lastPerformance'] })
+  void qc.invalidateQueries({ queryKey: ['analytics'] })
+  void qc.invalidateQueries({ queryKey: ['goals'] })
+}
+
+/** Current time as state, refreshed on an interval (render-pure). */
+export function useNow(refreshMs = 60_000): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), refreshMs)
+    return () => clearInterval(id)
+  }, [refreshMs])
+  return now
+}
 
 export function useExercises() {
   const api = useApi()
@@ -53,9 +74,7 @@ export function useSaveWorkout() {
   return useMutation({
     mutationFn: (workout: Workout) => api.workouts.save(workout),
     onSuccess: (saved) => {
-      qc.invalidateQueries({ queryKey: ['workouts'] })
-      qc.invalidateQueries({ queryKey: ['records'] })
-      qc.invalidateQueries({ queryKey: ['lastPerformance'] })
+      invalidateDerived(qc)
       qc.setQueryData(['workouts', saved.id], saved)
     },
   })
@@ -66,11 +85,81 @@ export function useDeleteWorkout() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => api.workouts.delete(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['workouts'] })
-      qc.invalidateQueries({ queryKey: ['records'] })
-      qc.invalidateQueries({ queryKey: ['lastPerformance'] })
-    },
+    onSuccess: () => invalidateDerived(qc),
+  })
+}
+
+export function useExerciseSeries(exerciseId: string | null) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['analytics', 'series', exerciseId],
+    queryFn: () => api.analytics.exerciseSeries(exerciseId!),
+    enabled: exerciseId !== null,
+  })
+}
+
+export function usePrEvents(exerciseId: string | null) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['analytics', 'prs', exerciseId],
+    queryFn: () => api.analytics.prEvents(exerciseId!),
+    enabled: exerciseId !== null,
+  })
+}
+
+export function useRecentPrs(limit: number) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['analytics', 'recentPrs', limit],
+    queryFn: () => api.analytics.recentPrs(limit),
+  })
+}
+
+export function useWeeklyVolume(exerciseId: string | null) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['analytics', 'weeklyVolume', exerciseId],
+    queryFn: () => api.analytics.weeklyVolume(exerciseId),
+  })
+}
+
+export function useCalendar() {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['analytics', 'calendar'],
+    queryFn: () => api.analytics.calendar(),
+  })
+}
+
+export function useExerciseRecords(exerciseId: string | null) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['records', exerciseId],
+    queryFn: () => api.exercises.records(exerciseId!),
+    enabled: exerciseId !== null,
+  })
+}
+
+export function useGoals() {
+  const api = useApi()
+  return useQuery({ queryKey: ['goals'], queryFn: () => api.goals.list() })
+}
+
+export function useCreateGoal() {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: NewGoal) => api.goals.create(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['goals'] }),
+  })
+}
+
+export function useDeleteGoal() {
+  const api = useApi()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.goals.delete(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['goals'] }),
   })
 }
 

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AppApi } from '@fitness/core'
 import { ApiProvider } from './api-context.js'
+import { DashboardView } from './views/DashboardView.js'
+import { ProgressView } from './views/ProgressView.js'
 import { WorkoutsView } from './views/WorkoutsView.js'
 import { WorkoutEditorView } from './views/WorkoutEditorView.js'
 import { ExercisesView } from './views/ExercisesView.js'
@@ -16,6 +18,8 @@ const queryClient = new QueryClient({
 })
 
 type Route =
+  | { view: 'dashboard' }
+  | { view: 'progress' }
   | { view: 'workouts' }
   | { view: 'workout-editor'; workoutId: string | null }
   | { view: 'exercises' }
@@ -23,6 +27,8 @@ type Route =
   | { view: 'settings' }
 
 const NAV: Array<{ view: Route['view']; label: string; icon: string }> = [
+  { view: 'dashboard', label: 'Dashboard', icon: '▦' },
+  { view: 'progress', label: 'Progress', icon: '📈' },
   { view: 'workouts', label: 'Workouts', icon: '🏋' },
   { view: 'exercises', label: 'Exercises', icon: '📋' },
   { view: 'import', label: 'Import', icon: '⤓' },
@@ -30,7 +36,7 @@ const NAV: Array<{ view: Route['view']; label: string; icon: string }> = [
 ]
 
 function Shell() {
-  const [route, setRoute] = useState<Route>({ view: 'workouts' })
+  const [route, setRoute] = useState<Route>({ view: 'dashboard' })
 
   return (
     <div className="app-shell">
@@ -53,6 +59,10 @@ function Shell() {
         ))}
       </nav>
       <main className="main">
+        {route.view === 'dashboard' && (
+          <DashboardView onGoToProgress={() => setRoute({ view: 'progress' })} />
+        )}
+        {route.view === 'progress' && <ProgressView />}
         {route.view === 'workouts' && (
           <WorkoutsView
             onOpen={(workoutId) => setRoute({ view: 'workout-editor', workoutId })}

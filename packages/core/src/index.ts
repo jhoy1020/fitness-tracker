@@ -1,4 +1,9 @@
-export type { AppApi, ApiTransport } from './api-contract.js'
+export type {
+  AppApi,
+  ApiTransport,
+  GoalWithProgress,
+  PrEventWithExercise,
+} from './api-contract.js'
 export { createApiClient, listApiMethods } from './api-contract.js'
 
 export type {
@@ -29,8 +34,10 @@ export type {
 export type {
   ExercisePatch,
   ExerciseRepository,
+  GoalRepository,
   ImportMetaRepository,
   NewExercise,
+  NewGoal,
   RecordsRepository,
   SettingsRepository,
   WorkoutRepository,
@@ -65,4 +72,24 @@ export {
   countsForRecords,
   type RecordSetEntry,
 } from './analytics/records.js'
+export {
+  buildSessionSeries,
+  linearTrend,
+  localDateKey,
+  localWeekStartKey,
+  trainingCalendar,
+  weeklyVolume,
+  type CalendarDay,
+  type SessionPoint,
+  type VolumeSetEntry,
+  type WeeklyVolumePoint,
+} from './analytics/time-series.js'
+export { detectPrEvents, type PrEvent, type PrType } from './analytics/prs.js'
+export {
+  computeGoalProgress,
+  PROJECTION_MIN_POINTS,
+  PROJECTION_WINDOW_DAYS,
+  type GoalPace,
+  type GoalProgress,
+} from './analytics/goal-progress.js'
 export { closestLoad, nextLoadableKgAbove, roundToLoadableKg, type PlateLoad } from './plates.js'
