@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { AppApi } from '@fitness/core'
 import { ApiProvider } from './api-context.js'
 import { DashboardView } from './views/DashboardView.js'
+import { NextWorkoutView } from './views/NextWorkoutView.js'
 import { ProgressView } from './views/ProgressView.js'
 import { WorkoutsView } from './views/WorkoutsView.js'
 import { WorkoutEditorView } from './views/WorkoutEditorView.js'
@@ -19,6 +20,7 @@ const queryClient = new QueryClient({
 
 type Route =
   | { view: 'dashboard' }
+  | { view: 'next-workout' }
   | { view: 'progress' }
   | { view: 'workouts' }
   | { view: 'workout-editor'; workoutId: string | null }
@@ -28,6 +30,7 @@ type Route =
 
 const NAV: Array<{ view: Route['view']; label: string; icon: string }> = [
   { view: 'dashboard', label: 'Dashboard', icon: '▦' },
+  { view: 'next-workout', label: 'Next Workout', icon: '▶' },
   { view: 'progress', label: 'Progress', icon: '📈' },
   { view: 'workouts', label: 'Workouts', icon: '🏋' },
   { view: 'exercises', label: 'Exercises', icon: '📋' },
@@ -62,6 +65,7 @@ function Shell() {
         {route.view === 'dashboard' && (
           <DashboardView onGoToProgress={() => setRoute({ view: 'progress' })} />
         )}
+        {route.view === 'next-workout' && <NextWorkoutView />}
         {route.view === 'progress' && <ProgressView />}
         {route.view === 'workouts' && (
           <WorkoutsView

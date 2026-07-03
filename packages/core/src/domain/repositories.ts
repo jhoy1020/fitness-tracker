@@ -11,6 +11,7 @@ import type {
   WorkoutSummary,
 } from './types.js'
 import type { VolumeSetEntry } from '../analytics/time-series.js'
+import type { DoubleProgressionConfig } from '../progression/double-progression.js'
 import type { RecordSetEntry } from '../analytics/records.js'
 import type { MissingWeightWorkout, UnresolvedGroup } from '../import/import-model.js'
 
@@ -68,6 +69,12 @@ export interface NewGoal {
   atWeightKg?: number | null
   targetDate?: number | null
   startValue?: number | null
+}
+
+export interface ProgressionConfigRepository {
+  /** Stored per-exercise override, or null to use defaults. */
+  get(exerciseId: string): Promise<DoubleProgressionConfig | null>
+  set(exerciseId: string, config: DoubleProgressionConfig): Promise<void>
 }
 
 export interface GoalRepository {

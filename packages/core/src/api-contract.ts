@@ -18,6 +18,12 @@ import type {
 import type { CalendarDay, SessionPoint, WeeklyVolumePoint } from './analytics/time-series.js'
 import type { PrEvent } from './analytics/prs.js'
 import type { GoalProgress } from './analytics/goal-progress.js'
+import type {
+  DoubleProgressionConfig,
+  Prescription,
+  ProgressionEventType,
+} from './progression/double-progression.js'
+import type { PlateauCheck } from './progression/plateau.js'
 
 export interface PrEventWithExercise extends PrEvent {
   exerciseId: string
@@ -26,6 +32,16 @@ export interface PrEventWithExercise extends PrEvent {
 
 export interface GoalWithProgress extends GoalProgress {
   exerciseName: string
+}
+
+export interface Recommendation {
+  exerciseId: string
+  exerciseName: string
+  prescription: Prescription | null
+  lastEvent: ProgressionEventType | null
+  explanation: string[]
+  plateau: PlateauCheck
+  lastTrainedAt: number | null
 }
 
 /**
@@ -76,6 +92,13 @@ export interface AppApi {
     create(input: NewGoal): Promise<void>
     setActive(id: string, isActive: boolean): Promise<void>
     delete(id: string): Promise<void>
+  }
+  recommendations: {
+    /** Recommendations for recently trained exercises, most-due first. */
+    nextWorkout(): Promise<Recommendation[]>
+    forExercise(exerciseId: string): Promise<Recommendation | null>
+    getConfig(exerciseId: string): Promise<DoubleProgressionConfig>
+    setConfig(exerciseId: string, config: DoubleProgressionConfig): Promise<void>
   }
   imports: {
     /** Opens a native file picker for .fit / Garmin export .zip files. */

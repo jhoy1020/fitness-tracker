@@ -18,6 +18,7 @@ function invalidateDerived(qc: ReturnType<typeof useQueryClient>): void {
   void qc.invalidateQueries({ queryKey: ['lastPerformance'] })
   void qc.invalidateQueries({ queryKey: ['analytics'] })
   void qc.invalidateQueries({ queryKey: ['goals'] })
+  void qc.invalidateQueries({ queryKey: ['recommendations'] })
 }
 
 /** Current time as state, refreshed on an interval (render-pure). */

@@ -3,6 +3,7 @@ export type {
   ApiTransport,
   GoalWithProgress,
   PrEventWithExercise,
+  Recommendation,
 } from './api-contract.js'
 export { createApiClient, listApiMethods } from './api-contract.js'
 
@@ -38,6 +39,7 @@ export type {
   ImportMetaRepository,
   NewExercise,
   NewGoal,
+  ProgressionConfigRepository,
   RecordsRepository,
   SettingsRepository,
   WorkoutRepository,
@@ -93,3 +95,26 @@ export {
   type GoalProgress,
 } from './analytics/goal-progress.js'
 export { closestLoad, nextLoadableKgAbove, roundToLoadableKg, type PlateLoad } from './plates.js'
+
+export {
+  applySession,
+  DEFAULT_DOUBLE_PROGRESSION,
+  INITIAL_STATE,
+  runDoubleProgression,
+  type DoubleProgressionConfig,
+  type DoubleProgressionState,
+  type Prescription,
+  type ProgressionEventType,
+  type ProgressionResult,
+  type ProgressionSession,
+  type ProgressionSetResult,
+  type ProgressionStep,
+  type WeightRounder,
+} from './progression/double-progression.js'
+export {
+  checkPlateau,
+  PLATEAU_FLAT_KG_PER_WEEK,
+  PLATEAU_MIN_SPAN_DAYS,
+  PLATEAU_WINDOW_SESSIONS,
+  type PlateauCheck,
+} from './progression/plateau.js'

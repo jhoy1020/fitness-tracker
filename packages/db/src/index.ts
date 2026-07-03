@@ -3,6 +3,7 @@ import {
   type ExerciseRepository,
   type GoalRepository,
   type ImportMetaRepository,
+  type ProgressionConfigRepository,
   type RecordsRepository,
   type SettingsRepository,
   type WorkoutRepository,
@@ -16,6 +17,7 @@ import { SqliteRecordsRepository } from './repositories/records-repo.js'
 import { SqliteSettingsRepository } from './repositories/settings-repo.js'
 import { SqliteImportMetaRepository } from './repositories/import-repo.js'
 import { SqliteGoalRepository } from './repositories/goal-repo.js'
+import { SqliteProgressionConfigRepository } from './repositories/progression-repo.js'
 
 export interface AppDatabase {
   sqlite: Db
@@ -25,6 +27,7 @@ export interface AppDatabase {
   settings: SettingsRepository
   importMeta: ImportMetaRepository
   goals: GoalRepository
+  progressionConfig: ProgressionConfigRepository
   /** Recomputes the records cache for the given exercises from full history. */
   recomputeRecords(exerciseIds: string[]): Promise<void>
   close(): void
@@ -48,6 +51,7 @@ export function openDatabase(filePath: string): AppDatabase {
     settings: new SqliteSettingsRepository(sqlite),
     importMeta: new SqliteImportMetaRepository(sqlite),
     goals: new SqliteGoalRepository(sqlite),
+    progressionConfig: new SqliteProgressionConfigRepository(sqlite),
     async recomputeRecords(exerciseIds: string[]): Promise<void> {
       for (const exerciseId of exerciseIds) {
         const entries = await workouts.recordEntries(exerciseId)

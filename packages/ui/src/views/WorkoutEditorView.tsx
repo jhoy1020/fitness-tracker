@@ -21,6 +21,7 @@ import {
   useSettings,
   useWorkout,
 } from '../hooks.js'
+import { useApi } from '../api-context.js'
 import { createEmptyWorkout, createSet, createWorkoutExercise, fromDatetimeLocal, toDatetimeLocal } from '../workout-draft.js'
 import { ExercisePicker } from '../components/ExercisePicker.js'
 import { NumberInput, WeightInput } from '../components/WeightInput.js'
@@ -48,9 +49,15 @@ function SetRowView({
   onChange: (patch: Partial<WorkoutSet>) => void
   onRemove: () => void
 }) {
+  // Placeholder priority: engine target, then last session's ghost values.
   const ghostWeight =
-    ghost?.weightKg != null ? formatWeight(ghost.weightKg, unit) : undefined
-  const ghostReps = ghost?.reps != null ? String(ghost.reps) : undefined
+    set.targetWeightKg != null
+      ? formatWeight(set.targetWeightKg, unit)
+      : ghost?.weightKg != null
+        ? formatWeight(ghost.weightKg, unit)
+        : undefined
+  const ghostReps =
+    set.targetReps != null ? String(set.targetReps) : ghost?.reps != null ? String(ghost.reps) : undefined
 
   return (
     <tr>
@@ -183,6 +190,12 @@ function ExerciseCard({
       <div className="exercise-header">
         <span className="exercise-name">{exercise?.name ?? 'Unknown exercise'}</span>
         {workoutExercise.supersetGroupId && <span className="superset-tag">superset</span>}
+        {workoutExercise.sets[0]?.targetWeightKg != null && (
+          <span className="ghost-hint" style={{ color: 'var(--accent)' }}>
+            Target: {workoutExercise.sets.length}×{workoutExercise.sets[0].targetReps ?? '?'} @{' '}
+            {formatWeight(workoutExercise.sets[0].targetWeightKg, unit)} {unit}
+          </span>
+        )}
         {lastSummary && <span className="ghost-hint">{lastSummary}</span>}
         <span style={{ flex: 1 }} />
         <button className="btn ghost small" disabled={isFirst} onClick={() => onMove(-1)} title="Move up">
@@ -274,6 +287,7 @@ function WorkoutEditor({
   isNew: boolean
   onBack: () => void
 }) {
+  const api = useApi()
   const { data: exercises } = useExercises()
   const { data: settings } = useSettings()
   const { data: bars } = useBars()
@@ -412,13 +426,32 @@ function WorkoutEditor({
         <ExercisePicker
           onClose={() => setPickerOpen(false)}
           onPick={(exercise) => {
-            update({
-              exercises: [
-                ...draft.exercises,
-                createWorkoutExercise(exercise.id, draft.exercises.length),
-              ],
-            })
             setPickerOpen(false)
+            const workoutExercise = createWorkoutExercise(exercise.id, draft.exercises.length)
+            update({ exercises: [...draft.exercises, workoutExercise] })
+            // Pre-fill targets from the progression engine, if it has one.
+            void api.recommendations
+              .forExercise(exercise.id)
+              .then((rec) => {
+                if (!rec?.prescription) return
+                const { sets, repsMax, weightKg } = rec.prescription
+                setDraft((current) => ({
+                  ...current,
+                  exercises: current.exercises.map((we) =>
+                    we.id === workoutExercise.id
+                      ? {
+                          ...we,
+                          sets: Array.from({ length: sets }, (_, i) => ({
+                            ...(we.sets[i] ?? createSet()),
+                            targetWeightKg: weightKg,
+                            targetReps: repsMax,
+                          })),
+                        }
+                      : we,
+                  ),
+                }))
+              })
+              .catch(() => undefined)
           }}
         />
       )}

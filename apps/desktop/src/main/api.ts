@@ -3,6 +3,7 @@ import { listApiMethods, type AppApi, type Workout } from '@fitness/core'
 import type { AppDatabase } from '@fitness/db'
 import { createImportsApi } from './imports.js'
 import { createAnalyticsApi } from './analytics.js'
+import { createRecommendationsApi } from './recommendations.js'
 
 /** Builds the desktop implementation of the AppApi contract. */
 export function createAppApi(db: AppDatabase): AppApi {
@@ -45,6 +46,7 @@ export function createAppApi(db: AppDatabase): AppApi {
     },
     imports: createImportsApi(db),
     ...createAnalyticsApi(db),
+    ...createRecommendationsApi(db),
   }
 }
 
