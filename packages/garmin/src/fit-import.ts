@@ -1,5 +1,6 @@
 import { Decoder, Profile, Stream } from '@garmin/fitsdk'
-import type { ImportedExercise, ImportedSet, ImportedWorkout } from '@fitness/core'
+import type { ImportedWorkout } from '@fitness/core'
+import { groupContiguousExercises, type RawActiveSet } from './grouping.js'
 
 /** FIT timestamps count seconds since 1989-12-31T00:00:00Z. */
 export const FIT_EPOCH_MS = 631_065_600_000
@@ -123,54 +124,20 @@ export function parseFitBuffer(bytes: Uint8Array, sourceFile: string, fileHash: 
     }
   }
 
-  const importedSets: Array<ImportedSet & { key: string; category: string | null; name: string | null }> =
-    sets.map((set, index) => {
-      const categoryCamel = rawCategoryCamel(set.category)
-      const category = resolveCategory(set.category)
-      const name = resolveExerciseName(categoryCamel, set.categorySubtype)
-      return {
-        reps: set.repetitions ?? null,
-        weightKg: typeof set.weight === 'number' && set.weight > 0 ? set.weight : null,
-        durationSec: set.duration ?? null,
-        startTime: toEpochMs(set.startTime),
-        messageIndex: set.messageIndex ?? index,
-        key: `${category ?? '?'}|${name ?? '?'}`,
-        category,
-        name,
-      }
-    })
-
-  // Group contiguous same-exercise runs.
-  const exercises: ImportedExercise[] = []
-  for (const set of importedSets) {
-    const last = exercises.at(-1) as
-      | (ImportedExercise & { key?: string })
-      | undefined
-    const lastKey = last ? `${last.garminCategory ?? '?'}|${last.garminName ?? '?'}` : null
-    if (last && lastKey === set.key) {
-      last.sets.push({
-        reps: set.reps,
-        weightKg: set.weightKg,
-        durationSec: set.durationSec,
-        startTime: set.startTime,
-        messageIndex: set.messageIndex,
-      })
-    } else {
-      exercises.push({
-        garminCategory: set.category,
-        garminName: set.name,
-        sets: [
-          {
-            reps: set.reps,
-            weightKg: set.weightKg,
-            durationSec: set.durationSec,
-            startTime: set.startTime,
-            messageIndex: set.messageIndex,
-          },
-        ],
-      })
+  const importedSets: RawActiveSet[] = sets.map((set, index) => {
+    const categoryCamel = rawCategoryCamel(set.category)
+    return {
+      category: resolveCategory(set.category),
+      name: resolveExerciseName(categoryCamel, set.categorySubtype),
+      reps: set.repetitions ?? null,
+      weightKg: typeof set.weight === 'number' && set.weight > 0 ? set.weight : null,
+      durationSec: set.duration ?? null,
+      startTime: toEpochMs(set.startTime),
+      messageIndex: set.messageIndex ?? index,
     }
-  }
+  })
+
+  const exercises = groupContiguousExercises(importedSets)
 
   const firstSetStart = importedSets
     .map((s) => s.startTime)

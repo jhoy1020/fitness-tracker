@@ -2,6 +2,7 @@ import { app, BrowserWindow } from 'electron'
 import { join } from 'node:path'
 import { openDatabase, type AppDatabase } from '@fitness/db'
 import { createAppApi, registerAppApi } from './api.js'
+import { GarminSession } from './garmin-auth.js'
 
 // Stable userData dir regardless of dev/prod product naming.
 app.setName('FitnessTracker')
@@ -35,7 +36,7 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   db = openDatabase(join(app.getPath('userData'), 'fitness.db'))
-  registerAppApi(createAppApi(db))
+  registerAppApi(createAppApi(db, new GarminSession()))
   createWindow()
 
   app.on('activate', () => {

@@ -4,9 +4,11 @@ import type { AppDatabase } from '@fitness/db'
 import { createImportsApi } from './imports.js'
 import { createAnalyticsApi } from './analytics.js'
 import { createRecommendationsApi } from './recommendations.js'
+import { createGarminApi } from './garmin-sync.js'
+import type { GarminSession } from './garmin-auth.js'
 
 /** Builds the desktop implementation of the AppApi contract. */
-export function createAppApi(db: AppDatabase): AppApi {
+export function createAppApi(db: AppDatabase, garminAuth: GarminSession): AppApi {
   return {
     system: {
       ping: async () => 'pong',
@@ -47,6 +49,7 @@ export function createAppApi(db: AppDatabase): AppApi {
     imports: createImportsApi(db),
     ...createAnalyticsApi(db),
     ...createRecommendationsApi(db),
+    ...createGarminApi(db, garminAuth),
   }
 }
 

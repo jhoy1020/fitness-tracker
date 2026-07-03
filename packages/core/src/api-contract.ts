@@ -13,6 +13,7 @@ import type {
   ImportPreviewItem,
   ImportResult,
   MissingWeightWorkout,
+  SyncResult,
   UnresolvedGroup,
 } from './import/import-model.js'
 import type { CalendarDay, SessionPoint, WeeklyVolumePoint } from './analytics/time-series.js'
@@ -113,6 +114,14 @@ export interface AppApi {
       remapPast: boolean
     }): Promise<{ remapped: number }>
     missingWeights(): Promise<MissingWeightWorkout[]>
+  }
+  garmin: {
+    status(): Promise<{ connected: boolean; lastSyncAt: number | null }>
+    /** Opens the Garmin login window when there's no valid session. */
+    connect(): Promise<{ connected: boolean }>
+    disconnect(): Promise<void>
+    /** Incremental sync of strength activities. */
+    sync(): Promise<SyncResult>
   }
 }
 

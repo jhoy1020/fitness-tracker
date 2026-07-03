@@ -53,6 +53,7 @@ export type {
   ImportedSet,
   ImportedWorkout,
   MissingWeightWorkout,
+  SyncResult,
   UnresolvedGroup,
 } from './import/import-model.js'
 

@@ -65,6 +65,13 @@ export interface UnresolvedGroup {
   lastSeen: number
 }
 
+export interface SyncResult {
+  imported: number
+  skipped: number
+  unresolvedExercises: number
+  errors: string[]
+}
+
 export interface MissingWeightWorkout {
   workoutId: string
   startTime: number

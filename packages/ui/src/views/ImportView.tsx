@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import type { ImportPreviewItem, ImportResult, UnresolvedGroup } from '@fitness/core'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { ImportPreviewItem, ImportResult, SyncResult, UnresolvedGroup } from '@fitness/core'
 import { useApi } from '../api-context.js'
 import { useAssignMapping, useMissingWeights, useUnresolvedGroups } from '../hooks.js'
 import { ExercisePicker } from '../components/ExercisePicker.js'
@@ -20,6 +20,107 @@ const STATUS_COLOR: Record<ImportPreviewItem['status'], string> = {
 function describeGroup(group: { category: string | null; name: string | null }): string {
   const category = group.category ?? 'UNKNOWN'
   return group.name ? `${category} / ${group.name}` : `${category} (category only)`
+}
+
+function GarminSyncCard() {
+  const api = useApi()
+  const qc = useQueryClient()
+  const [syncResult, setSyncResult] = useState<SyncResult | null>(null)
+
+  const status = useQuery({
+    queryKey: ['garmin', 'status'],
+    queryFn: () => api.garmin.status(),
+    staleTime: 60_000,
+  })
+
+  const invalidateAll = () => {
+    void qc.invalidateQueries({ queryKey: ['garmin'] })
+    void qc.invalidateQueries({ queryKey: ['workouts'] })
+    void qc.invalidateQueries({ queryKey: ['records'] })
+    void qc.invalidateQueries({ queryKey: ['imports'] })
+    void qc.invalidateQueries({ queryKey: ['analytics'] })
+    void qc.invalidateQueries({ queryKey: ['goals'] })
+    void qc.invalidateQueries({ queryKey: ['recommendations'] })
+    void qc.invalidateQueries({ queryKey: ['lastPerformance'] })
+  }
+
+  const connect = useMutation({
+    mutationFn: () => api.garmin.connect(),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['garmin'] }),
+  })
+  const disconnect = useMutation({
+    mutationFn: () => api.garmin.disconnect(),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['garmin'] }),
+  })
+  const sync = useMutation({
+    mutationFn: () => api.garmin.sync(),
+    onSuccess: (result) => {
+      setSyncResult(result)
+      invalidateAll()
+    },
+  })
+
+  const connected = status.data?.connected ?? false
+
+  return (
+    <div className="card">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div>
+          <div className="section-title" style={{ margin: 0 }}>
+            Garmin Connect sync
+          </div>
+          <div className="meta" style={{ color: 'var(--muted)' }}>
+            {status.isPending
+              ? 'Checking connection…'
+              : connected
+                ? `Connected${status.data?.lastSyncAt ? ` · last sync ${new Date(status.data.lastSyncAt).toLocaleString()}` : ''}`
+                : 'Not connected — sign in with your Garmin account to sync automatically.'}
+          </div>
+        </div>
+        <span className="spacer" style={{ flex: 1 }} />
+        {!connected && (
+          <button className="btn primary" onClick={() => connect.mutate()} disabled={connect.isPending}>
+            {connect.isPending ? 'Waiting for sign-in…' : 'Connect Garmin…'}
+          </button>
+        )}
+        {connected && (
+          <>
+            <button className="btn primary" onClick={() => sync.mutate()} disabled={sync.isPending}>
+              {sync.isPending ? 'Syncing…' : 'Sync now'}
+            </button>
+            <button
+              className="btn ghost small"
+              onClick={() => disconnect.mutate()}
+              disabled={disconnect.isPending}
+            >
+              Disconnect
+            </button>
+          </>
+        )}
+      </div>
+      {syncResult && (
+        <div style={{ marginTop: 10, fontSize: 13 }}>
+          Synced <strong>{syncResult.imported}</strong> new workout{syncResult.imported === 1 ? '' : 's'}
+          {syncResult.skipped > 0 && <>, {syncResult.skipped} already present</>}
+          {syncResult.unresolvedExercises > 0 && (
+            <>
+              . {syncResult.unresolvedExercises} exercise block(s) need mapping below.
+            </>
+          )}
+          {syncResult.errors.map((error, i) => (
+            <div key={i} style={{ color: 'var(--danger)', marginTop: 4 }}>
+              {error}
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="meta" style={{ color: 'var(--muted)', marginBottom: 0, marginTop: 10, fontSize: 12 }}>
+        Uses the same unofficial API as the Garmin Connect website. You sign in on Garmin's own
+        page — this app never sees your password, and workouts you've edited here are never
+        overwritten by a sync.
+      </p>
+    </div>
+  )
 }
 
 export function ImportView({ onOpenWorkout }: { onOpenWorkout: (id: string) => void }) {
@@ -85,9 +186,12 @@ export function ImportView({ onOpenWorkout }: { onOpenWorkout: (id: string) => v
         </button>
       </div>
 
+      <GarminSyncCard />
+
       <p style={{ color: 'var(--muted)', marginTop: 0 }}>
-        Export a single activity from Garmin Connect (gear icon → Export Original) or request your
-        full account data export, then drop the .fit / .zip files here.
+        Prefer files? Export a single activity from Garmin Connect (gear icon → Export Original) or
+        request your full account data export, then import the .fit / .zip files with the button
+        above right.
       </p>
 
       {result && (

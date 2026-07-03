@@ -30,6 +30,8 @@ export interface AppDatabase {
   progressionConfig: ProgressionConfigRepository
   /** Recomputes the records cache for the given exercises from full history. */
   recomputeRecords(exerciseIds: string[]): Promise<void>
+  syncStateGet(key: string): string | null
+  syncStateSet(key: string, value: string): void
   close(): void
 }
 
@@ -57,6 +59,19 @@ export function openDatabase(filePath: string): AppDatabase {
         const entries = await workouts.recordEntries(exerciseId)
         await records.replaceForExercise(exerciseId, computeExerciseRecords(exerciseId, entries))
       }
+    },
+    syncStateGet: (key) => {
+      const row = sqlite.prepare('SELECT value FROM sync_state WHERE key = ?').get(key) as
+        | { value: string }
+        | undefined
+      return row?.value ?? null
+    },
+    syncStateSet: (key, value) => {
+      sqlite
+        .prepare(
+          'INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        )
+        .run(key, value)
     },
     close: () => sqlite.close(),
   }
