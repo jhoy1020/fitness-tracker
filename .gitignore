@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+out/
+release/
+*.tsbuildinfo
+
+# Databases (user data never belongs in the repo)
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Real Garmin exports and personal data live here, never committed.
+# Synthetic test fixtures belong in packages/garmin/test/fixtures/ instead.
+**/local-fixtures/
+
+# Logs and OS noise
+*.log
+Thumbs.db
+.DS_Store
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/

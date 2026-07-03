@@ -1,0 +1,61 @@
+/**
+ * The single API surface between the UI and the backend.
+ *
+ * On desktop this is implemented in the Electron main process and transported
+ * over IPC; a future web port implements the same interface over HTTP. The UI
+ * only ever sees this contract, which is what keeps it platform-agnostic.
+ */
+export interface AppApi {
+  system: {
+    ping(): Promise<string>
+  }
+}
+
+/** Transports move a "namespace.method" call and its args across a boundary. */
+export type ApiTransport = (method: string, args: unknown[]) => Promise<unknown>
+
+/**
+ * Builds a fully-typed AppApi client from any transport (IPC today, HTTP
+ * later). Method calls become `transport('namespace.method', args)`.
+ */
+export function createApiClient(transport: ApiTransport): AppApi {
+  const cache = new Map<string, object>()
+  return new Proxy({} as AppApi & Record<string, unknown>, {
+    get(_target, namespace: string) {
+      let ns = cache.get(namespace)
+      if (!ns) {
+        ns = new Proxy(
+          {},
+          {
+            get(_nsTarget, method: string) {
+              return (...args: unknown[]) => transport(`${namespace}.${method}`, args)
+            },
+          },
+        )
+        cache.set(namespace, ns)
+      }
+      return ns
+    },
+  })
+}
+
+/**
+ * Flattens an AppApi implementation into ["namespace.method", handler] pairs
+ * so a server (IPC or HTTP) can register every endpoint generically.
+ */
+export function listApiMethods(
+  api: AppApi,
+): Array<[method: string, handler: (...args: unknown[]) => Promise<unknown>]> {
+  const entries: Array<[string, (...args: unknown[]) => Promise<unknown>]> = []
+  for (const [namespace, methods] of Object.entries(api)) {
+    for (const [name, fn] of Object.entries(methods as Record<string, unknown>)) {
+      if (typeof fn === 'function') {
+        entries.push([
+          `${namespace}.${name}`,
+          fn as (...args: unknown[]) => Promise<unknown>,
+        ])
+      }
+    }
+  }
+  return entries
+}
