@@ -56,7 +56,10 @@ export function ExercisesView() {
     const all = exercises ?? []
     if (!q) return all
     return all.filter(
-      (e) => e.name.toLowerCase().includes(q) || e.primaryMuscles.some((m) => m.includes(q)),
+      (e) =>
+        e.name.toLowerCase().includes(q) ||
+        e.keywords.some((k) => k.includes(q)) ||
+        e.primaryMuscles.some((m) => m.includes(q)),
     )
   }, [exercises, search])
 

@@ -13,6 +13,7 @@ import {
 import {
   useCreateGoal,
   useDeleteGoal,
+  useExerciseRecommendation,
   useExerciseRecords,
   useExerciseSeries,
   useExercises,
@@ -37,25 +38,43 @@ const METRIC_LABEL: Record<GoalMetric, string> = {
   weight: 'Top set weight',
   reps_at_weight: 'Reps at weight',
   weekly_volume: 'Weekly volume',
+  rep_scheme: 'Sets × reps @ weight',
+}
+
+/** Human title for a goal, e.g. "5×5 @ 225 lb" or "Estimated 1RM → 315 lb". */
+function goalTitle(goal: GoalWithProgress, unit: WeightUnit): string {
+  const g = goal.goal
+  if (g.metric === 'rep_scheme') {
+    const weight = g.atWeightKg != null ? `${formatWeight(g.atWeightKg, unit)} ${unit}` : ''
+    return `${Math.round(g.targetValue)}×${g.repsPerSet ?? '?'} @ ${weight}`
+  }
+  if (g.metric === 'reps_at_weight') {
+    const weight = g.atWeightKg != null ? `${formatWeight(g.atWeightKg, unit)} ${unit}` : ''
+    return `${Math.round(g.targetValue)} reps @ ${weight}`
+  }
+  const value =
+    g.metric === 'weekly_volume' || g.metric === 'e1rm' || g.metric === 'weight'
+      ? `${formatWeight(g.targetValue, unit)} ${unit}`
+      : `${Math.round(g.targetValue)}`
+  return `${METRIC_LABEL[g.metric]} → ${value}`
 }
 
 function GoalRow({ goal, unit }: { goal: GoalWithProgress; unit: WeightUnit }) {
   const deleteGoal = useDeleteGoal()
-  const isWeightMetric = goal.goal.metric !== 'reps_at_weight'
+  const metric = goal.goal.metric
+  const countMetric = metric === 'reps_at_weight' || metric === 'rep_scheme'
   const fmt = (v: number) =>
-    isWeightMetric ? `${formatWeight(v, unit)} ${unit}` : `${Math.round(v)} reps`
+    countMetric
+      ? metric === 'rep_scheme'
+        ? `${Math.round(v)} sets`
+        : `${Math.round(v)} reps`
+      : `${formatWeight(v, unit)} ${unit}`
   const pace = PACE_LABEL[goal.achieved ? 'ahead' : goal.pace] ?? PACE_LABEL['no-data']!
 
   return (
     <div style={{ marginBottom: 14 }}>
       <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginBottom: 4 }}>
-        <strong>
-          {METRIC_LABEL[goal.goal.metric]}
-          {goal.goal.metric === 'reps_at_weight' && goal.goal.atWeightKg != null && (
-            <> @ {formatWeight(goal.goal.atWeightKg, unit)} {unit}</>
-          )}{' '}
-          → {fmt(goal.goal.targetValue)}
-        </strong>
+        <strong>{goalTitle(goal, unit)}</strong>
         {goal.goal.targetDate && (
           <span className="meta" style={{ color: 'var(--muted)' }}>
             by {new Date(goal.goal.targetDate).toLocaleDateString()}
@@ -83,13 +102,18 @@ function GoalRow({ goal, unit }: { goal: GoalWithProgress; unit: WeightUnit }) {
         />
       </div>
       <div className="meta" style={{ color: 'var(--muted)', marginTop: 3, fontSize: 12 }}>
-        {goal.currentValue !== null ? `Current best: ${fmt(goal.currentValue)}` : 'No data yet'}
-        {goal.projectedAchieveDate && !goal.achieved && (
+        {goal.currentValue !== null
+          ? `Best so far: ${fmt(goal.currentValue)}${metric === 'rep_scheme' ? ` of ${Math.round(goal.goal.targetValue)}` : ''}`
+          : 'No data yet'}
+        {/* Trend projection only makes sense for the load-based metrics. */}
+        {(metric === 'e1rm' || metric === 'weight') && goal.projectedAchieveDate && !goal.achieved && (
           <> · projected to hit target ~{new Date(goal.projectedAchieveDate).toLocaleDateString()}</>
         )}
-        {goal.projectedValueAtTarget !== null && !goal.achieved && (
-          <> · trend says {fmt(Math.max(0, goal.projectedValueAtTarget))} by the deadline</>
-        )}
+        {(metric === 'e1rm' || metric === 'weight') &&
+          goal.projectedValueAtTarget !== null &&
+          !goal.achieved && (
+            <> · trend says {fmt(Math.max(0, goal.projectedValueAtTarget))} by the deadline</>
+          )}
       </div>
     </div>
   )
@@ -97,15 +121,36 @@ function GoalRow({ goal, unit }: { goal: GoalWithProgress; unit: WeightUnit }) {
 
 function NewGoalForm({ exercise, unit }: { exercise: Exercise; unit: WeightUnit }) {
   const createGoal = useCreateGoal()
-  const [metric, setMetric] = useState<GoalMetric>('e1rm')
+  const [metric, setMetric] = useState<GoalMetric>('rep_scheme')
   const [target, setTarget] = useState('')
   const [atWeight, setAtWeight] = useState('')
+  const [sets, setSets] = useState('5')
+  const [reps, setReps] = useState('5')
   const [date, setDate] = useState('')
 
-  const isWeightMetric = metric !== 'reps_at_weight'
+  const isWeightMetric = metric === 'e1rm' || metric === 'weight' || metric === 'weekly_volume'
+  const canSubmit =
+    metric === 'rep_scheme'
+      ? Number(sets) > 0 && Number(reps) > 0 && Number(atWeight) > 0
+      : Number(target) > 0
+
   const submit = () => {
+    if (!canSubmit) return
+    if (metric === 'rep_scheme') {
+      createGoal.mutate(
+        {
+          exerciseId: exercise.id,
+          metric,
+          targetValue: Math.round(Number(sets)),
+          repsPerSet: Math.round(Number(reps)),
+          atWeightKg: toKg(Number(atWeight), unit),
+          targetDate: date ? new Date(`${date}T12:00:00`).getTime() : null,
+        },
+        { onSuccess: () => setAtWeight('') },
+      )
+      return
+    }
     const targetNum = Number(target)
-    if (!Number.isFinite(targetNum) || targetNum <= 0) return
     createGoal.mutate(
       {
         exerciseId: exercise.id,
@@ -122,7 +167,7 @@ function NewGoalForm({ exercise, unit }: { exercise: Exercise; unit: WeightUnit 
   return (
     <div className="form-row" style={{ marginTop: 12 }}>
       <label className="field">
-        Metric
+        Goal type
         <select value={metric} onChange={(e) => setMetric(e.target.value as GoalMetric)}>
           {Object.entries(METRIC_LABEL).map(([value, label]) => (
             <option key={value} value={value}>
@@ -131,31 +176,67 @@ function NewGoalForm({ exercise, unit }: { exercise: Exercise; unit: WeightUnit 
           ))}
         </select>
       </label>
-      {metric === 'reps_at_weight' && (
-        <label className="field">
-          At weight ({unit})
-          <input
-            style={{ width: 90 }}
-            inputMode="decimal"
-            value={atWeight}
-            onChange={(e) => setAtWeight(e.target.value)}
-          />
-        </label>
+
+      {metric === 'rep_scheme' ? (
+        <>
+          <label className="field">
+            Sets
+            <input
+              style={{ width: 56 }}
+              inputMode="numeric"
+              value={sets}
+              onChange={(e) => setSets(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            Reps / set
+            <input
+              style={{ width: 64 }}
+              inputMode="numeric"
+              value={reps}
+              onChange={(e) => setReps(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            At weight ({unit})
+            <input
+              style={{ width: 90 }}
+              inputMode="decimal"
+              value={atWeight}
+              onChange={(e) => setAtWeight(e.target.value)}
+            />
+          </label>
+        </>
+      ) : (
+        <>
+          {metric === 'reps_at_weight' && (
+            <label className="field">
+              At weight ({unit})
+              <input
+                style={{ width: 90 }}
+                inputMode="decimal"
+                value={atWeight}
+                onChange={(e) => setAtWeight(e.target.value)}
+              />
+            </label>
+          )}
+          <label className="field">
+            Target {isWeightMetric ? `(${unit})` : '(reps)'}
+            <input
+              style={{ width: 90 }}
+              inputMode="decimal"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+            />
+          </label>
+        </>
       )}
-      <label className="field">
-        Target {isWeightMetric ? `(${unit})` : '(reps)'}
-        <input
-          style={{ width: 90 }}
-          inputMode="decimal"
-          value={target}
-          onChange={(e) => setTarget(e.target.value)}
-        />
-      </label>
+
       <label className="field">
         Target date (optional)
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
       </label>
-      <button className="btn primary" onClick={submit} disabled={!target || createGoal.isPending}>
+      <button className="btn primary" onClick={submit} disabled={!canSubmit || createGoal.isPending}>
         Set goal
       </button>
     </div>
@@ -183,11 +264,21 @@ export function ProgressView() {
   const { data: prEvents } = usePrEvents(exercise?.id ?? null)
   const { data: weekly } = useWeeklyVolume(exercise?.id ?? null)
   const { data: records } = useExerciseRecords(exercise?.id ?? null)
+  const { data: recommendation } = useExerciseRecommendation(exercise?.id ?? null)
   const { data: goals } = useGoals()
 
   const exerciseGoals = useMemo(
     () => (goals ?? []).filter((g) => g.goal.exerciseId === exercise?.id && g.goal.isActive),
     [goals, exercise],
+  )
+
+  // A goal for this movement (rep-scheme preferred) tailors the suggestion.
+  const drivingGoal = useMemo(
+    () =>
+      exerciseGoals.find((g) => g.goal.metric === 'rep_scheme' && !g.achieved) ??
+      exerciseGoals.find((g) => !g.achieved) ??
+      null,
+    [exerciseGoals],
   )
 
   const progressOption = useMemo<EChartsCoreOption | null>(() => {
@@ -340,6 +431,39 @@ export function ProgressView() {
           {exercise.name} ▾
         </button>
       </div>
+
+      {recommendation?.prescription && (
+        <div className="card" style={{ borderColor: 'var(--accent)' }}>
+          <div className="section-title" style={{ marginTop: 0 }}>
+            Next time you do {exercise.name}
+          </div>
+          <div style={{ fontSize: 20, fontWeight: 700, margin: '2px 0' }}>
+            {recommendation.prescription.sets} ×{' '}
+            {recommendation.prescription.repsMin === recommendation.prescription.repsMax
+              ? recommendation.prescription.repsMin
+              : `${recommendation.prescription.repsMin}–${recommendation.prescription.repsMax}`}{' '}
+            @ {formatWeight(recommendation.prescription.weightKg, unit)} {unit}
+          </div>
+          {recommendation.explanation.map((line, i) => (
+            <div key={i} style={{ color: 'var(--muted)', fontSize: 12.5 }}>
+              {line}
+            </div>
+          ))}
+          {recommendation.plateau.plateaued && recommendation.plateau.message && (
+            <div style={{ color: 'var(--warn)', fontSize: 12.5, marginTop: 4 }}>
+              ⚠ {recommendation.plateau.message}
+            </div>
+          )}
+          {drivingGoal && (
+            <div style={{ color: 'var(--accent)', fontSize: 12.5, marginTop: 4 }}>
+              Working toward your goal: {goalTitle(drivingGoal, unit)}
+              {drivingGoal.goal.metric === 'rep_scheme' && drivingGoal.currentValue !== null && (
+                <> — best so far {Math.round(drivingGoal.currentValue)} of {Math.round(drivingGoal.goal.targetValue)} sets.</>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="card">
         <div className="section-title" style={{ marginTop: 0 }}>

@@ -2,6 +2,7 @@ import {
   buildSessionSeries,
   computeGoalProgress,
   detectPrEvents,
+  lbToKg,
   trainingCalendar,
   weeklyVolume,
   localWeekStartKey,
@@ -39,6 +40,28 @@ async function goalSeries(db: AppDatabase, goal: Goal): Promise<Array<{ t: numbe
           bySession.set(entry.workoutId, { t: entry.achievedAt, value: entry.reps })
         }
       }
+    }
+    return [...bySession.values()]
+  }
+  if (goal.metric === 'rep_scheme') {
+    // value per session = number of working sets meeting the weight AND
+    // reps-per-set bar (so "5x5 @ 225" is achieved when a session has >= 5
+    // such sets). targetValue is the target set count.
+    const atWeight = goal.atWeightKg ?? 0
+    const reps = goal.repsPerSet ?? 0
+    const bySession = new Map<string, { t: number; value: number }>()
+    for (const entry of entries) {
+      const qualifies =
+        entry.setType !== 'warmup' &&
+        entry.weightKg !== null &&
+        entry.reps !== null &&
+        entry.weightKg >= atWeight - 1e-9 &&
+        entry.reps >= reps
+      const existing = bySession.get(entry.workoutId) ?? { t: entry.achievedAt, value: 0 }
+      bySession.set(entry.workoutId, {
+        t: entry.achievedAt,
+        value: existing.value + (qualifies ? 1 : 0),
+      })
     }
     return [...bySession.values()]
   }
@@ -124,7 +147,8 @@ export function createAnalyticsApi(db: AppDatabase): Pick<AppApi, 'analytics' | 
       },
 
       create: async (input: NewGoal) => {
-        let startValue = input.startValue ?? null
+        // Rep-scheme progress is "sets done of target", so it always starts at 0.
+        let startValue = input.metric === 'rep_scheme' ? 0 : (input.startValue ?? null)
         if (startValue === null) {
           const tempGoal: Goal = {
             id: 'temp',
@@ -132,6 +156,7 @@ export function createAnalyticsApi(db: AppDatabase): Pick<AppApi, 'analytics' | 
             metric: input.metric,
             targetValue: input.targetValue,
             atWeightKg: input.atWeightKg ?? null,
+            repsPerSet: input.repsPerSet ?? null,
             targetDate: input.targetDate ?? null,
             startValue: null,
             startDate: Date.now(),
@@ -143,6 +168,22 @@ export function createAnalyticsApi(db: AppDatabase): Pick<AppApi, 'analytics' | 
           startValue = series.length > 0 ? Math.max(...series.map((p) => p.value)) : null
         }
         await db.goals.create({ ...input, startValue, startDate: Date.now() })
+
+        // A rep-scheme goal (e.g. 5x5 @ 225) also programs the progression
+        // engine for that exercise so "Next Workout" coaches toward it: work
+        // the target sets/reps, adding weight until you reach the target load.
+        if (input.metric === 'rep_scheme' && input.repsPerSet && input.atWeightKg) {
+          const settings = await db.settings.getSettings()
+          const increment = settings.displayUnit === 'lb' ? lbToKg(5) : 2.5
+          await db.progressionConfig.set(input.exerciseId, {
+            targetSets: Math.max(1, Math.round(input.targetValue)),
+            repsMin: input.repsPerSet,
+            repsMax: input.repsPerSet,
+            incrementKg: increment,
+            deloadFraction: 0.1,
+            failuresBeforeDeload: 2,
+          })
+        }
       },
 
       setActive: async (id, isActive) => {

@@ -15,23 +15,26 @@ export function ensureUnmappedExercise(sqlite: Db): void {
     .run(UNMAPPED_EXERCISE_ID, Date.now(), Date.now())
 }
 
-/** Seeds the built-in exercise library and default gym equipment on first run. */
-export function seedIfEmpty(sqlite: Db): void {
-  const exerciseCount = (
-    sqlite.prepare('SELECT COUNT(*) AS n FROM exercises').get() as { n: number }
-  ).n
-  if (exerciseCount === 0) {
-    const insertExercise = sqlite.prepare(
-      `INSERT INTO exercises (id, name, equipment, primary_muscles, secondary_muscles, is_bodyweight, is_custom, forked_from_id, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?)`,
-    )
-    const insertAlias = sqlite.prepare(
-      'INSERT OR IGNORE INTO exercise_aliases (id, exercise_id, alias, source) VALUES (?, ?, ?, ?)',
-    )
-    const now = Date.now()
-    transaction(sqlite, () => {
-      for (const seed of SEED_EXERCISES) {
-        const id = newId()
+/**
+ * Ensures every built-in exercise (and its aliases/keywords) exists, inserting
+ * any that are missing by name. Runs on every boot so new library additions
+ * back-fill into existing databases without disturbing user data.
+ */
+export function ensureExerciseLibrary(sqlite: Db): void {
+  const insertExercise = sqlite.prepare(
+    `INSERT INTO exercises (id, name, equipment, primary_muscles, secondary_muscles, is_bodyweight, is_custom, forked_from_id, notes, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, ?)`,
+  )
+  const findByName = sqlite.prepare('SELECT id FROM exercises WHERE name = ?')
+  const insertAlias = sqlite.prepare(
+    'INSERT OR IGNORE INTO exercise_aliases (id, exercise_id, alias, source) VALUES (?, ?, ?, ?)',
+  )
+  const now = Date.now()
+  transaction(sqlite, () => {
+    for (const seed of SEED_EXERCISES) {
+      let id = (findByName.get(seed.name) as { id: string } | undefined)?.id
+      if (!id) {
+        id = newId()
         insertExercise.run(
           id,
           seed.name,
@@ -42,14 +45,22 @@ export function seedIfEmpty(sqlite: Db): void {
           now,
           now,
         )
-        // Plain-text alias for fuzzy import matching.
-        insertAlias.run(newId(), id, `text:${seed.name.toLowerCase()}`, 'builtin')
-        for (const alias of seed.garminAliases ?? []) {
-          insertAlias.run(newId(), id, alias, 'garmin-builtin')
-        }
       }
-    })
-  }
+      // Text alias (name + keywords) for search and fuzzy import matching.
+      insertAlias.run(newId(), id, `text:${seed.name.toLowerCase()}`, 'builtin')
+      for (const keyword of seed.keywords ?? []) {
+        insertAlias.run(newId(), id, `text:${keyword.toLowerCase()}`, 'builtin')
+      }
+      for (const alias of seed.garminAliases ?? []) {
+        insertAlias.run(newId(), id, alias, 'garmin-builtin')
+      }
+    }
+  })
+}
+
+/** Seeds the built-in exercise library and default gym equipment on first run. */
+export function seedIfEmpty(sqlite: Db): void {
+  ensureExerciseLibrary(sqlite)
 
   const barCount = (sqlite.prepare('SELECT COUNT(*) AS n FROM bars').get() as { n: number }).n
   if (barCount === 0) {

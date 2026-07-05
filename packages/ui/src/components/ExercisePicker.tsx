@@ -19,6 +19,7 @@ export function ExercisePicker({
     return all.filter(
       (e) =>
         e.name.toLowerCase().includes(q) ||
+        e.keywords.some((k) => k.includes(q)) ||
         e.primaryMuscles.some((m) => m.replaceAll('_', ' ').includes(q)),
     )
   }, [exercises, search])

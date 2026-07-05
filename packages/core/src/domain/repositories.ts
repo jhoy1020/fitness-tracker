@@ -67,6 +67,7 @@ export interface NewGoal {
   metric: Goal['metric']
   targetValue: number
   atWeightKg?: number | null
+  repsPerSet?: number | null
   targetDate?: number | null
   startValue?: number | null
 }

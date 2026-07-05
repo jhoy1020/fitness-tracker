@@ -7,6 +7,7 @@ interface GoalRow {
   metric: string
   target_value: number
   at_weight_kg: number | null
+  reps_per_set: number | null
   target_date: number | null
   start_value: number | null
   start_date: number
@@ -22,6 +23,7 @@ function toDomain(row: GoalRow): Goal {
     metric: row.metric as Goal['metric'],
     targetValue: row.target_value,
     atWeightKg: row.at_weight_kg,
+    repsPerSet: row.reps_per_set,
     targetDate: row.target_date,
     startValue: row.start_value,
     startDate: row.start_date,
@@ -48,6 +50,7 @@ export class SqliteGoalRepository implements GoalRepository {
       metric: input.metric,
       target_value: input.targetValue,
       at_weight_kg: input.atWeightKg ?? null,
+      reps_per_set: input.repsPerSet ?? null,
       target_date: input.targetDate ?? null,
       start_value: input.startValue,
       start_date: input.startDate,
@@ -57,8 +60,8 @@ export class SqliteGoalRepository implements GoalRepository {
     }
     this.db
       .prepare(
-        `INSERT INTO goals (id, exercise_id, metric, target_value, at_weight_kg, target_date, start_value, start_date, is_active, achieved_at, created_at)
-         VALUES (@id, @exercise_id, @metric, @target_value, @at_weight_kg, @target_date, @start_value, @start_date, @is_active, @achieved_at, @created_at)`,
+        `INSERT INTO goals (id, exercise_id, metric, target_value, at_weight_kg, reps_per_set, target_date, start_value, start_date, is_active, achieved_at, created_at)
+         VALUES (@id, @exercise_id, @metric, @target_value, @at_weight_kg, @reps_per_set, @target_date, @start_value, @start_date, @is_active, @achieved_at, @created_at)`,
       )
       .run({ ...row })
     return toDomain(row)

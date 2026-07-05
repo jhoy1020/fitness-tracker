@@ -22,13 +22,14 @@ interface ExerciseRow {
   updated_at: number
 }
 
-function toDomain(row: ExerciseRow): Exercise {
+function toDomain(row: ExerciseRow, keywords: string[] = []): Exercise {
   return {
     id: row.id,
     name: row.name,
     equipment: row.equipment as Exercise['equipment'],
     primaryMuscles: JSON.parse(row.primary_muscles) as Exercise['primaryMuscles'],
     secondaryMuscles: JSON.parse(row.secondary_muscles) as Exercise['secondaryMuscles'],
+    keywords,
     isBodyweight: row.is_bodyweight === 1,
     isCustom: row.is_custom === 1,
     forkedFromId: row.forked_from_id,
@@ -41,18 +42,39 @@ function toDomain(row: ExerciseRow): Exercise {
 export class SqliteExerciseRepository implements ExerciseRepository {
   constructor(private readonly db: Db) {}
 
+  /** Maps each exercise id to its text: search keywords (prefix stripped). */
+  private keywordsByExercise(): Map<string, string[]> {
+    const rows = this.db
+      .prepare("SELECT exercise_id, alias FROM exercise_aliases WHERE alias LIKE 'text:%'")
+      .all() as unknown as Array<{ exercise_id: string; alias: string }>
+    const map = new Map<string, string[]>()
+    for (const row of rows) {
+      const list = map.get(row.exercise_id) ?? []
+      list.push(row.alias.slice('text:'.length))
+      map.set(row.exercise_id, list)
+    }
+    return map
+  }
+
   async list(): Promise<Exercise[]> {
     const rows = this.db
       .prepare('SELECT * FROM exercises ORDER BY name')
       .all() as unknown as ExerciseRow[]
-    return rows.map(toDomain)
+    const keywords = this.keywordsByExercise()
+    return rows.map((row) => toDomain(row, keywords.get(row.id) ?? []))
   }
 
   async get(id: string): Promise<Exercise | null> {
     const row = this.db.prepare('SELECT * FROM exercises WHERE id = ?').get(id) as
       | ExerciseRow
       | undefined
-    return row ? toDomain(row) : null
+    if (!row) return null
+    const keywords = (
+      this.db
+        .prepare("SELECT alias FROM exercise_aliases WHERE exercise_id = ? AND alias LIKE 'text:%'")
+        .all(id) as unknown as Array<{ alias: string }>
+    ).map((r) => r.alias.slice('text:'.length))
+    return toDomain(row, keywords)
   }
 
   async create(input: NewExercise, opts?: { isCustom?: boolean }): Promise<Exercise> {

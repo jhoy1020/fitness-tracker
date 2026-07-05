@@ -3,14 +3,15 @@ import {
   checkPlateau,
   DEFAULT_DOUBLE_PROGRESSION,
   lbToKg,
+  recommendNext,
   roundToLoadableKg,
-  runDoubleProgression,
   UNMAPPED_EXERCISE_ID,
   type AppApi,
   type DoubleProgressionConfig,
-  type ProgressionSession,
+  type RecommendConfig,
   type Recommendation,
   type RecordSetEntry,
+  type RecSession,
   type WeightRounder,
 } from '@fitness/core'
 import type { AppDatabase } from '@fitness/db'
@@ -18,8 +19,8 @@ import type { AppDatabase } from '@fitness/db'
 /** Exercises untouched for this long drop off the "next workout" list. */
 const RECENT_TRAINING_WINDOW_MS = 60 * 86_400_000
 
-function toSessions(entries: RecordSetEntry[]): ProgressionSession[] {
-  const byWorkout = new Map<string, ProgressionSession>()
+function toSessions(entries: RecordSetEntry[]): RecSession[] {
+  const byWorkout = new Map<string, RecSession>()
   for (const entry of entries) {
     let session = byWorkout.get(entry.workoutId)
     if (!session) {
@@ -29,6 +30,17 @@ function toSessions(entries: RecordSetEntry[]): ProgressionSession[] {
     session.sets.push({ setType: entry.setType, weightKg: entry.weightKg, reps: entry.reps })
   }
   return [...byWorkout.values()]
+}
+
+/** The load an active goal for this exercise caps suggestions at, if any. */
+async function goalWeightKgFor(db: AppDatabase, exerciseId: string): Promise<number | null> {
+  const goals = (await db.goals.list({ activeOnly: true })).filter(
+    (g) => g.exerciseId === exerciseId && !g.achievedAt,
+  )
+  const repScheme = goals.find((g) => g.metric === 'rep_scheme' && g.atWeightKg != null)
+  if (repScheme?.atWeightKg != null) return repScheme.atWeightKg
+  const weightGoal = goals.find((g) => g.metric === 'weight')
+  return weightGoal?.targetValue ?? null
 }
 
 export function createRecommendationsApi(db: AppDatabase): Pick<AppApi, 'recommendations'> {
@@ -59,10 +71,19 @@ export function createRecommendationsApi(db: AppDatabase): Pick<AppApi, 'recomme
     const entries = await db.workouts.recordEntries(exerciseId)
     if (entries.length === 0) return null
 
-    const config = (await db.progressionConfig.get(exerciseId)) ?? (await defaultConfig())
+    const base = (await db.progressionConfig.get(exerciseId)) ?? (await defaultConfig())
     const round = await rounderFor(exerciseId)
     const sessions = toSessions(entries)
-    const result = runDoubleProgression(config, sessions, round)
+    const goalWeightKg = await goalWeightKgFor(db, exerciseId)
+    const config: RecommendConfig = {
+      targetSets: base.targetSets,
+      repsMin: base.repsMin,
+      repsMax: base.repsMax,
+      incrementKg: base.incrementKg,
+      goalWeightKg,
+    }
+    // Suggest from recent proven performance, not full-history replay.
+    const result = recommendNext(config, sessions, round)
     const plateau = checkPlateau(buildSessionSeries(entries))
     const lastTrainedAt = Math.max(...sessions.map((s) => s.startTime))
 
@@ -70,7 +91,7 @@ export function createRecommendationsApi(db: AppDatabase): Pick<AppApi, 'recomme
       exerciseId,
       exerciseName: exercise.name,
       prescription: result.prescription,
-      lastEvent: result.lastEvent,
+      lastEvent: result.achievedGoal ? 'increase' : null,
       explanation: result.explanation,
       plateau,
       lastTrainedAt,

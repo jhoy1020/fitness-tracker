@@ -145,6 +145,12 @@ CREATE TABLE settings (
 );
 `,
   },
+  {
+    // rep-scheme goals (e.g. "5x5 @ 225"): reps_per_set is the reps required
+    // per set; target_value holds the target set count.
+    id: '0002_goal_reps_per_set',
+    sql: `ALTER TABLE goals ADD COLUMN reps_per_set INTEGER;`,
+  },
 ]
 
 export function runMigrations(db: Db): void {

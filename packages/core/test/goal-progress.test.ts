@@ -12,6 +12,7 @@ function goal(partial?: Partial<Goal>): Goal {
     metric: 'e1rm',
     targetValue: 120,
     atWeightKg: null,
+    repsPerSet: null,
     targetDate: NOW + 60 * DAY,
     startValue: 100,
     startDate: NOW - 30 * DAY,
@@ -59,6 +60,35 @@ describe('computeGoalProgress', () => {
     expect(progress.achieved).toBe(true)
     expect(progress.fraction).toBe(1)
     expect(progress.pace).toBe('ahead')
+  })
+
+  it('tracks a rep-scheme goal as sets-of-target completed', () => {
+    // 5x5 goal: value per session = qualifying sets; target = 5 sets, start 0.
+    const repScheme = goal({
+      metric: 'rep_scheme',
+      targetValue: 5,
+      repsPerSet: 5,
+      atWeightKg: 100,
+      startValue: 0,
+      targetDate: null,
+    })
+    // Sessions where the athlete completed 3, then 4 qualifying sets.
+    const partial = computeGoalProgress(
+      repScheme,
+      [
+        { t: NOW - 10 * DAY, value: 3 },
+        { t: NOW - 3 * DAY, value: 4 },
+      ],
+      NOW,
+    )
+    expect(partial.currentValue).toBe(4)
+    expect(partial.fraction).toBeCloseTo(0.8, 6)
+    expect(partial.achieved).toBe(false)
+
+    // A session with all 5 sets completes the goal.
+    const done = computeGoalProgress(repScheme, [{ t: NOW - DAY, value: 5 }], NOW)
+    expect(done.achieved).toBe(true)
+    expect(done.fraction).toBe(1)
   })
 
   it('handles empty or flat series without exploding', () => {

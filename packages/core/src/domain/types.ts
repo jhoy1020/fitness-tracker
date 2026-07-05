@@ -37,6 +37,8 @@ export interface Exercise {
   equipment: EquipmentType
   primaryMuscles: MuscleGroup[]
   secondaryMuscles: MuscleGroup[]
+  /** Alternate search terms (e.g. "strict press" for Overhead Press). */
+  keywords: string[]
   /** Bodyweight movements are excluded from tonnage; weightKg records ADDED weight only. */
   isBodyweight: boolean
   isCustom: boolean
@@ -120,15 +122,22 @@ export interface LastPerformance {
   sets: WorkoutSet[]
 }
 
-export type GoalMetric = 'e1rm' | 'weight' | 'reps_at_weight' | 'weekly_volume'
+export type GoalMetric = 'e1rm' | 'weight' | 'reps_at_weight' | 'weekly_volume' | 'rep_scheme'
 
 export interface Goal {
   id: string
   exerciseId: string
   metric: GoalMetric
+  /**
+   * Interpretation depends on metric: e1rm/weight = target kg;
+   * reps_at_weight = target reps; weekly_volume = target kg; rep_scheme =
+   * target number of sets.
+   */
   targetValue: number
-  /** Only for reps_at_weight goals. */
+  /** The weight, for reps_at_weight and rep_scheme goals. */
   atWeightKg: number | null
+  /** Reps required per set, for rep_scheme goals (e.g. the 5 in 5x5). */
+  repsPerSet: number | null
   targetDate: number | null
   startValue: number | null
   startDate: number

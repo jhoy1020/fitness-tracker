@@ -141,6 +141,15 @@ export function useExerciseRecords(exerciseId: string | null) {
   })
 }
 
+export function useExerciseRecommendation(exerciseId: string | null) {
+  const api = useApi()
+  return useQuery({
+    queryKey: ['recommendations', 'forExercise', exerciseId],
+    queryFn: () => api.recommendations.forExercise(exerciseId!),
+    enabled: exerciseId !== null,
+  })
+}
+
 export function useGoals() {
   const api = useApi()
   return useQuery({ queryKey: ['goals'], queryFn: () => api.goals.list() })
@@ -151,7 +160,11 @@ export function useCreateGoal() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (input: NewGoal) => api.goals.create(input),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['goals'] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['goals'] })
+      // A rep-scheme goal reprograms the progression engine.
+      void qc.invalidateQueries({ queryKey: ['recommendations'] })
+    },
   })
 }
 

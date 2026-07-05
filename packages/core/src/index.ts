@@ -119,3 +119,12 @@ export {
   PLATEAU_WINDOW_SESSIONS,
   type PlateauCheck,
 } from './progression/plateau.js'
+export {
+  recommendNext,
+  RECENT_WINDOW_MS,
+  type NextPrescription,
+  type RecSession,
+  type RecSet,
+  type RecommendConfig,
+  type RecommendResult,
+} from './progression/recommend.js'

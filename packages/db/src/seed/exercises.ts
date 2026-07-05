@@ -13,6 +13,8 @@ export interface SeedExercise {
   secondary: MuscleGroup[]
   bodyweight?: boolean
   garminAliases?: string[]
+  /** Extra search terms so alternate names find this exercise. */
+  keywords?: string[]
 }
 
 export const SEED_EXERCISES: SeedExercise[] = [
@@ -172,6 +174,7 @@ export const SEED_EXERCISES: SeedExercise[] = [
       'garmin:SHOULDER_PRESS/MILITARY_PRESS',
       'garmin:SHOULDER_PRESS/*',
     ],
+    keywords: ['strict press', 'strict shoulder press', 'barbell shoulder press', 'military press', 'ohp'],
   },
   {
     name: 'Seated Dumbbell Shoulder Press',
@@ -576,6 +579,46 @@ export const SEED_EXERCISES: SeedExercise[] = [
     equipment: 'barbell',
     primary: ['full_body'],
     secondary: ['quads', 'glutes', 'traps'],
+    garminAliases: ['garmin:OLYMPIC_LIFT/POWER_CLEAN'],
+    keywords: ['olympic', 'oly'],
+  },
+  {
+    name: 'Clean',
+    equipment: 'barbell',
+    primary: ['full_body'],
+    secondary: ['quads', 'glutes', 'traps', 'hamstrings'],
     garminAliases: ['garmin:OLYMPIC_LIFT/CLEAN', 'garmin:OLYMPIC_LIFT/*'],
+    keywords: ['squat clean', 'olympic', 'oly'],
+  },
+  {
+    name: 'Clean and Jerk',
+    equipment: 'barbell',
+    primary: ['full_body'],
+    secondary: ['quads', 'glutes', 'traps', 'front_delts'],
+    garminAliases: ['garmin:OLYMPIC_LIFT/CLEAN_AND_JERK', 'garmin:OLYMPIC_LIFT/CLEAN_AND_PRESS'],
+    keywords: ['olympic', 'oly', 'c&j', 'cj'],
+  },
+  {
+    name: 'Snatch',
+    equipment: 'barbell',
+    primary: ['full_body'],
+    secondary: ['quads', 'glutes', 'traps', 'side_delts', 'hamstrings'],
+    garminAliases: ['garmin:OLYMPIC_LIFT/SNATCH', 'garmin:OLYMPIC_LIFT/POWER_SNATCH'],
+    keywords: ['olympic', 'oly', 'power snatch', 'squat snatch'],
+  },
+  {
+    name: 'Overhead Squat',
+    equipment: 'barbell',
+    primary: ['quads', 'glutes'],
+    secondary: ['abs', 'side_delts', 'upper_back'],
+    keywords: ['olympic', 'oly', 'ohs'],
+  },
+  {
+    name: 'Push Press',
+    equipment: 'barbell',
+    primary: ['front_delts', 'side_delts'],
+    secondary: ['triceps', 'traps', 'quads'],
+    garminAliases: ['garmin:SHOULDER_PRESS/PUSH_PRESS'],
+    keywords: ['overhead', 'shoulder press'],
   },
 ]
