@@ -7,12 +7,13 @@ import { groupContiguousExercises, type RawActiveSet } from './grouping.js'
  * login and token exchange; a future web port could do the same server-side).
  */
 
-const API_BASE = 'https://connectapi.garmin.com'
-
-export interface GarminTokenProvider {
-  /** Returns a valid OAuth bearer for connectapi.garmin.com. */
-  getAccessToken(): Promise<string>
-}
+/**
+ * The Garmin Connect web app's same-origin API proxy. Calls here are
+ * authenticated by session cookies (no bearer token), so the injected
+ * fetchFn must carry the Garmin cookies (the desktop shell passes an Electron
+ * partition-bound fetch).
+ */
+const GC_API_BASE = 'https://connect.garmin.com/gc-api'
 
 export interface GarminActivitySummary {
   activityId: number
@@ -63,20 +64,30 @@ export class GarminApiError extends Error {
 export interface GarminClientOptions {
   /** Delay between successive API calls; be polite, this is unofficial. */
   requestDelayMs?: number
-  fetchFn?: typeof fetch
+  /**
+   * Session-bound fetch that carries the Garmin cookies — the gc-api proxy
+   * authenticates by cookie, so a plain fetch without them is rejected. The
+   * desktop shell passes the Electron partition's fetch.
+   */
+  fetchFn: typeof fetch
+  /** Must match the browser session the cookies belong to. */
+  userAgent?: string
+  /** Override the API base (defaults to connect.garmin.com/gc-api). */
+  baseUrl?: string
 }
 
 export class GarminConnectClient {
   private readonly delayMs: number
   private readonly fetchFn: typeof fetch
+  private readonly userAgent: string | null
+  private readonly baseUrl: string
   private lastRequestAt = 0
 
-  constructor(
-    private readonly tokens: GarminTokenProvider,
-    options?: GarminClientOptions,
-  ) {
-    this.delayMs = options?.requestDelayMs ?? 400
-    this.fetchFn = options?.fetchFn ?? fetch
+  constructor(options: GarminClientOptions) {
+    this.delayMs = options.requestDelayMs ?? 400
+    this.fetchFn = options.fetchFn
+    this.userAgent = options.userAgent ?? null
+    this.baseUrl = options.baseUrl ?? GC_API_BASE
   }
 
   private async request<T>(path: string): Promise<T> {
@@ -87,13 +98,17 @@ export class GarminConnectClient {
     }
     for (let attempt = 0; ; attempt++) {
       this.lastRequestAt = Date.now()
-      const token = await this.tokens.getAccessToken()
-      const response = await this.fetchFn(`${API_BASE}${path}`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: 'application/json',
-          'User-Agent': 'GCM-iOS-5.7.2.1',
-        },
+      const headers: Record<string, string> = {
+        Accept: 'application/json, text/plain, */*',
+        NK: 'NT',
+        'X-Requested-With': 'XMLHttpRequest',
+        Referer: 'https://connect.garmin.com/modern/',
+        Origin: 'https://connect.garmin.com',
+      }
+      if (this.userAgent) headers['User-Agent'] = this.userAgent
+      const response = await this.fetchFn(`${this.baseUrl}${path}`, {
+        headers,
+        credentials: 'include',
       })
       if (response.status === 429 && attempt === 0) {
         await new Promise((resolve) => setTimeout(resolve, 30_000))
@@ -101,6 +116,11 @@ export class GarminConnectClient {
       }
       if (!response.ok) {
         throw new GarminApiError(`Garmin API ${response.status} for ${path}`, response.status)
+      }
+      const contentType = response.headers.get('content-type') ?? ''
+      if (!contentType.includes('json')) {
+        // An unauthenticated call redirects to the SSO login HTML page.
+        throw new GarminApiError(`Garmin API returned non-JSON for ${path} (session expired?)`, 401)
       }
       return (await response.json()) as T
     }

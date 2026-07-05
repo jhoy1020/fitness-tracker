@@ -7,5 +7,4 @@ export {
   GarminConnectClient,
   type GarminActivitySummary,
   type GarminClientOptions,
-  type GarminTokenProvider,
 } from './connect-client.js'

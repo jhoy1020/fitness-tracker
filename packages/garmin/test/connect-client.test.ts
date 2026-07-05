@@ -13,11 +13,9 @@ function mockFetch(routes: Record<string, unknown>): typeof fetch {
   }) as unknown as typeof fetch
 }
 
-const tokens = { getAccessToken: async () => 'test-token' }
-
 describe('GarminConnectClient', () => {
   it('parses the activity list with UTC times and timezone offsets', async () => {
-    const client = new GarminConnectClient(tokens, {
+    const client = new GarminConnectClient({
       requestDelayMs: 0,
       fetchFn: mockFetch({
         '/activitylist-service/': [
@@ -58,7 +56,7 @@ describe('GarminConnectClient', () => {
       tzOffsetMin: -240,
       isStrength: true,
     }
-    const client = new GarminConnectClient(tokens, {
+    const client = new GarminConnectClient({
       requestDelayMs: 0,
       fetchFn: mockFetch({
         '/activity-service/activity/111/exerciseSets': {
@@ -127,7 +125,7 @@ describe('GarminConnectClient', () => {
       calls++
       return new Response('forbidden', { status: 403 })
     }) as unknown as typeof fetch
-    const client = new GarminConnectClient(tokens, { requestDelayMs: 0, fetchFn })
+    const client = new GarminConnectClient({ requestDelayMs: 0, fetchFn })
     await expect(client.listActivities(0, 10)).rejects.toThrow('Garmin API 403')
     expect(calls).toBe(1)
   })

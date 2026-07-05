@@ -31,7 +31,20 @@ export function createGarminApi(db: AppDatabase, auth: GarminSession): Pick<AppA
 
       sync: async (): Promise<SyncResult> => {
         const result: SyncResult = { imported: 0, skipped: 0, unresolvedExercises: 0, errors: [] }
-        const client = new GarminConnectClient({ getAccessToken: () => auth.getAccessToken() })
+        // API calls run INSIDE the authenticated Garmin page (auth.apiRequest);
+        // the client's URL is stripped to a gc-api path and the raw result is
+        // wrapped back into a Response so the client's parsing works unchanged.
+        const client = new GarminConnectClient({
+          fetchFn: (async (input: string | URL | Request) => {
+            const path = String(input).replace('https://connect.garmin.com/gc-api', '')
+            const res = await auth.apiRequest(path)
+            return new Response(res.body, {
+              status: res.status || 502,
+              headers: { 'content-type': res.contentType || 'text/plain' },
+            })
+          }) as typeof fetch,
+          userAgent: auth.userAgent(),
+        })
         const previousNewest = Number(db.syncStateGet(LAST_ACTIVITY_START) ?? 0)
         const cutoff = previousNewest > 0 ? previousNewest - OVERLAP_MS : 0
         const touched = new Set<string>()
